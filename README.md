@@ -31,7 +31,8 @@ PHP 8.3 + MariaDB ile yazıldı. Framework, Composer bağımlılığı ve CDN yo
 - [Ekranlar](#ekranlar)
 - [Kurulum](#kurulum)
 - [Demo](#demo)
-- [Yedekten geri dönüş](#yedekten-geri-dönüş)
+- [Yedek ve geri dönüş](#yedek-ve-geri-dönüş)
+- [Sorun giderme](#sorun-giderme)
 - [Testler](#testler)
 - [Güvenlik](#güvenlik)
 - [Sınırlar](#sınırlar)
@@ -137,64 +138,296 @@ Periyodik imha aralığı en fazla 6 aydır (Yönetmelik m.11). Tamamlanan imha 
 
 ## Kurulum
 
-Temiz bir Ubuntu Server 24.04 üzerinde:
+Künye tek bir Ubuntu Server 24.04 LTS sunucusuna, tek bir betikle kurulur. Aşağıdaki adımlar boş bir sanal makineden çalışan bir kuruluma kadar her şeyi anlatır. Ubuntu kurulumu dahil yaklaşık 20–30 dakika sürer.
 
-```bash
-git clone https://github.com/CodeByPinar/kunye.git
-cd kunye
-sudo ./deploy/install.sh --domain kunye.kurum.local --admin-email ben@kurum.local
+**Adımlar:** [Gereksinimler](#gereksinimler) · [1. Sunucuyu hazırlama](#1-sunucuyu-hazırlama) · [2. Künye'yi kurma](#2-künyeyi-kurma) · [3. İlk giriş](#3-i%CC%87lk-giri%C5%9F) · [4. Kurum bilgileri](#4-kurum-bilgileri) · [5. Gerçek TLS sertifikası](#5-gerçek-tls-sertifikası) · [6. Kurulumu doğrulama](#6-kurulumu-doğrulama) · [Güncelleme](#güncelleme) · [Demo](#demo) · [Aynı sunucuda başka site](#aynı-sunucuda-başka-site) · [Sorun giderme](#sorun-giderme)
+
+### Gereksinimler
+
+| | En az | Önerilen |
+|---|---|---|
+| İşletim sistemi | Ubuntu Server 24.04 LTS (64 bit) | Aynı, güncel yamalarla |
+| İşlemci | 1 vCPU | 2 vCPU |
+| Bellek | 1 GB | 2 GB |
+| Disk | 10 GB | 20 GB |
+| Ağ | İnternet (paket kurulumu için) | Sabit IP ya da DNS kaydı |
+| Erişim | `sudo` yetkili bir kullanıcı | SSH anahtarıyla giriş |
+
+Nginx, PHP-FPM 8.3 ve MariaDB yalnızca Ubuntu'nun resmî depolarından kurulur. Ek PPA, Docker, Composer ya da CDN gerekmez.
+
+### 1. Sunucuyu hazırlama
+
+<details open>
+<summary><b>a) Sanal makineyi oluşturun</b> (VirtualBox, Hyper-V, VMware ya da Proxmox)</summary>
+
+<br>
+
+1. Ubuntu Server 24.04 LTS ISO'sunu [ubuntu.com/download/server](https://ubuntu.com/download/server) adresinden indirin.
+2. Yeni bir sanal makine açın: **Linux / Ubuntu (64-bit)**, 2 vCPU, 2 GB bellek, 20 GB disk.
+3. Ağ bağdaştırıcısını seçin:
+   - **Köprü (Bridged):** Sunucu yerel ağdan IP alır, aynı ağdaki herkes erişir. Kurum içi kullanım için.
+   - **NAT + port yönlendirme:** Sunucuya yalnızca kendi bilgisayarınızdan erişilir. Deneme için.
+
+VirtualBox'ta NAT kullanıyorsanız, makine kapalıyken şu yönlendirmeleri ekleyin (`Kunye-Server` yerine makinenizin adını yazın):
+
+```powershell
+VBoxManage modifyvm "Kunye-Server" --natpf1 "https,tcp,127.0.0.1,8443,,443"
+VBoxManage modifyvm "Kunye-Server" --natpf1 "ssh,tcp,127.0.0.1,2222,,22"
 ```
 
-Betik şunları yapar:
+Bu durumda Künye `https://localhost:8443`, SSH `ssh -p 2222 kullanici@127.0.0.1` ile açılır.
 
-1. Nginx, PHP-FPM 8.3 ve MariaDB'yi kurar.
-2. Kodu `/opt/kunye` altına koyar (root'a ait, uygulama kullanıcısı yazamaz).
-3. Veritabanını ve iki hesabı açar: `kunye_migrate` şemayı kurar, `kunye_app` yalnızca veri okur ve yazar.
-4. Migration'ları uygular.
-5. Kendinden imzalı TLS sertifikası üretir.
-6. Gece yedeği için systemd zamanlayıcısını açar.
+</details>
 
-Tekrar çalıştırmak güvenlidir: yalnızca kodu günceller ve bekleyen migration'ları uygular.
+<details open>
+<summary><b>b) Ubuntu Server'ı kurun</b></summary>
+
+<br>
+
+Kurulum sihirbazında varsayılanlar uygundur. Yalnızca şunlara dikkat edin:
+
+| Ekran | Seçim |
+|---|---|
+| Kurulum türü | **Ubuntu Server** (minimized değil) |
+| Ağ | DHCP ya da sabit IP; kurum içinde sabit IP önerilir |
+| Disk | Tüm diski kullan; LVM varsayılanı uygundur |
+| Profil | Sunucu adı (ör. `kunye`) ve `sudo` yetkili kullanıcınız |
+| SSH | **Install OpenSSH server** işaretli |
+| Ek paketler (snap) | Hiçbiri |
+
+Kurulum bitince sunucuya bağlanıp sistemi güncelleyin:
+
+```bash
+ssh kullanici@SUNUCU_IP
+sudo apt-get update && sudo apt-get -y upgrade
+sudo reboot
+```
+
+Saat dilimini değiştirmeniz gerekmez: uygulama ve veritabanı oturumu Türkiye saatine (Europe/Istanbul) sabitlenmiştir, başvuru süreleri sunucunun saat diliminden etkilenmez. Saatin doğru olması ise önemlidir: `timedatectl` çıktısında `System clock synchronized: yes` görünmelidir.
+
+> Sunucu yeni açıldığında Ubuntu arka planda otomatik güncelleme yapıyor olabilir. Betik `Could not get lock /var/lib/dpkg/lock-frontend` hatası verirse birkaç dakika bekleyip tekrar çalıştırın.
+
+</details>
+
+### 2. Künye'yi kurma
+
+Sunucuya yeniden bağlanın, kodu indirin ve kurulum betiğini çalıştırın:
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/CodeByPinar/kunye.git
+cd kunye
+sudo ./deploy/install.sh --domain kunye.kurum.local --admin-email ben@kurum.local --admin-name "Ad Soyad"
+```
+
+`--domain` için kullanıcıların tarayıcıya yazacağı adı verin. DNS kaydınız yoksa sunucunun IP adresini de yazabilirsiniz.
+
+**Betik seçenekleri**
 
 | Seçenek | Açıklama |
 |---|---|
-| `--domain ADI` | Nginx `server_name` |
-| `--admin-email E` | İlk yönetici hesabı |
-| `--admin-name "AD"` | İlk yöneticinin adı |
-| `--demo` | Yönetici yerine demo verisi yükler |
-| `--no-tls` | Yalnızca HTTP |
-| `--no-firewall` | UFW'ye dokunmaz |
+| `--domain AD` | Nginx'in yanıt vereceği ad ve sertifikadaki ad. Varsayılan: sunucunun adı |
+| `--admin-email E` | İlk yöneticinin e-postası (yalnızca ilk kurulumda kullanılır) |
+| `--admin-name "AD"` | İlk yöneticinin adı. Varsayılan: `Yönetici` |
+| `--demo` | Yönetici yerine hayali "Örnek Lojistik A.Ş." verisini yükler ([aşağıda](#demo)) |
+| `--no-tls` | Sertifika üretmez, yalnızca HTTP. Önünde TLS sonlandıran bir yük dengeleyici varsa kullanın |
+| `--no-firewall` | UFW'ye dokunmaz. Güvenlik duvarını kendiniz yönetiyorsanız kullanın |
+| `-h`, `--help` | Yardımı gösterir |
 
-| Yol | İçerik |
-|---|---|
-| `/etc/kunye/config.php` | Veritabanı ayarları |
-| `/var/backups/kunye` | Gece yedekleri (14 gün) |
-| `/opt/kunye` | Uygulama kodu |
+**Betiğin yaptıkları**
 
-Gerçek bir alan adı varsa sertifika için: `sudo certbot --nginx -d alan.adi`
+1. Nginx, PHP-FPM 8.3 (`mysql`, `mbstring`, `intl`, `xml` eklentileriyle) ve MariaDB'yi kurar.
+2. `kunye` sistem kullanıcısını açar; kodu `root` sahipliğinde `/opt/kunye`'ye kopyalar. Uygulama kendi kodunu değiştiremez.
+3. Biri migration, biri uygulama için iki veritabanı hesabı açar. Parolaları rastgele üretir ve `/etc/kunye/config.php` dosyasına (`root:kunye`, 640) yazar. Uygulama hesabının `TRIGGER`, `DROP`, `ALTER` yetkisi yoktur.
+4. Migration'ları uygular: tablolar, koruma tetikleyicileri, veri kategorileri, ilgili kişi grupları ve tedbir listeleri.
+5. `kunye` kullanıcısıyla çalışan ayrı bir PHP-FPM havuzu kurar (`open_basedir` ile kendi dizinleriyle sınırlı).
+6. Nginx'te yalnızca `public/` klasörünü yayınlar; `index.php` dışındaki hiçbir `.php` dosyası çalışmaz. HTTP'yi HTTPS'e yönlendirir.
+7. `--domain` adına kendinden imzalı TLS sertifikası üretir (`/etc/ssl/kunye/`).
+8. Gece yedeği için `kunye-backup.timer` zamanlayıcısını açar.
+9. UFW'de yalnızca SSH, HTTP ve HTTPS'e izin verir.
+10. İlk yöneticiyi açar ve geçici parolasını ekrana **bir kez** yazar.
 
-Yeni kullanıcı:
+Betik bittiğinde şuna benzer bir çıktı görürsünüz:
 
-```bash
-sudo -u kunye php /opt/kunye/bin/create-user.php e-posta "Ad Soyad" editor
+```text
+==> İlk yönetici
+Kullanıcı oluşturuldu: ben@kurum.local (admin)
+Geçici parola: ••••••••••••••••••••
+Bu parola bir daha gösterilmeyecek.
+
+==> Kurulum tamam
+    Adres:  https://kunye.kurum.local/   (ya da https://192.168.1.50/)
+    Ayarlar: /etc/kunye/config.php · Yedekler: /var/backups/kunye
 ```
 
-Roller: `admin`, `editor`, `approver`, `viewer`.
+> Geçici parolayı hemen bir parola yöneticisine kaydedin. Kaybederseniz [Sorun giderme](#sorun-giderme) bölümüne bakın.
 
-## Demo
+### 3. İlk giriş
 
-`--demo` ile kurulursa "Örnek Lojistik A.Ş." verisi yüklenir: 8 faaliyet, 8 alıcı, 5 metin, 5 başvuru, 3 imha kaydı. Bazı eksikler bilerek bırakıldı (bildirilmemiş standart sözleşme, süresi geçmiş başvuru, onaydan sonra değişen faaliyet); panelde nasıl göründükleri yukarıdaki ekranlarda var.
+1. **Adı çözümleyin.** DNS kaydı yoksa, Künye'yi açacağınız bilgisayarın `hosts` dosyasına sunucuyu ekleyin:
+   - Windows: `C:\Windows\System32\drivers\etc\hosts` (Not Defteri'ni yönetici olarak açın)
+   - macOS / Linux: `/etc/hosts`
 
-| E-posta | Rol |
+   ```text
+   192.168.1.50   kunye.kurum.local
+   ```
+
+   VirtualBox NAT kullanıyorsanız IP yerine `127.0.0.1` yazın ve adresin sonuna port ekleyin: `https://kunye.kurum.local:8443`.
+
+2. **Tarayıcıda açın:** `https://kunye.kurum.local`. Sertifika kendinden imzalı olduğu için tarayıcı uyarı gösterir; bu beklenen durumdur. Gerçek sertifika için [5. adım](#5-gerçek-tls-sertifikası).
+3. **Giriş yapın** ve **Hesabım → Güvenlik** sayfasından:
+   - geçici parolayı değiştirin,
+   - iki adımlı doğrulamayı (TOTP) açın.
+4. **Kullanıcılar** sayfasından ekibinizi ekleyin. Geçici parolayı (en az 12 karakter) siz belirlersiniz; kişiye güvenli bir yoldan iletin ve ilk girişte değiştirmesini isteyin. Roller:
+
+| Rol | Yapabilecekleri |
 |---|---|
-| admin@ornek-lojistik.test | yönetici |
-| ayse@ornek-lojistik.test | düzenleyici |
-| mehmet@ornek-lojistik.test | onaylayıcı |
-| denetci@ornek-lojistik.test | izleyici |
+| İzleyici | Her şeyi görür, değiştiremez. İç denetçi ya da yönetim için |
+| Düzenleyici | Envanter, alıcı, kayıt ortamı, metin taslağı, başvuru ve imha kayıtlarını düzenler; metni onaya sunar |
+| Onaylayıcı | Her şeyi görür; onaya sunulan metni onaylar ya da gerekçeyle geri çevirir. Kayıt düzenleyemez |
+| Yönetici | Hepsi + kullanıcılar, ayarlar, başvuru listeleri (kategori, ilgili kişi grubu, tedbir, birim) |
 
-Parola hepsi için `demo-parola-2026`. Kişi ve kurum adları hayalidir.
+Metni onaya sunan kişi onu onaylayamaz. Bu yüzden küçük bir ekipte bile en az iki kişi gerekir: biri düzenleyici, biri onaylayıcı (ya da iki yönetici).
 
-## Yedekten geri dönüş
+### 4. Kurum bilgileri
+
+**Ayarlar** sayfasından girilir. Aydınlatma metinleri bu bilgilerle üretilir; veri sorumlusu adresi girilmeden hiçbir metin onaya sunulamaz.
+
+| Alan | Nerede kullanılır |
+|---|---|
+| Kurum adı, adres, MERSİS, KEP, e-posta, telefon, web | Aydınlatma metninin "Veri sorumlusu" bölümü, başvuru yanıt yazısı, imha tutanağı |
+| İrtibat kişisi, VERBİS kayıt no | Metinler, panel başlığı |
+| Başvuru yöntemi paragrafı | Metinlerin "Haklarınız" bölümü. Boş bırakılırsa adres, KEP ve e-postadan üretilir |
+| Periyodik imha aralığı (ay) | İmha takvimi. En fazla 6 |
+| Faaliyet gözden geçirme aralığı (ay) | Gözden geçirmesi geçen faaliyetler eksik olarak listelenir |
+| Başvuru uyarısı (gün) | Son güne bu kadar gün kala başvuru uyarı olarak görünür |
+| İki adımlı doğrulama zorunlu | Açıksa 2FA'sı olmayan yönetici ve onaylayıcılar girişte kurulum sayfasına yönlendirilir |
+
+Sonra **Listeler** menüsünden birimleri (İnsan Kaynakları, Muhasebe…) ekleyin. Veri kategorileri, ilgili kişi grupları ve tedbirler hazır gelir; kuruma göre ekleyip kapatabilirsiniz.
+
+Önerilen başlangıç sırası: kayıt ortamları → alıcılar → işleme faaliyetleri → aydınlatma metinleri → onay ve yayın.
+
+Sunucu tarafındaki ayarlar `/etc/kunye/config.php` dosyasındadır. Genellikle değiştirmeniz gerekmez:
+
+| Anahtar | Ne için |
+|---|---|
+| `db`, `db_migrate` | Veritabanı hesapları. Betik üretti; **değiştirmeyin** |
+| `app_url` | Tam adres, ör. `https://kunye.kurum.local` |
+| `secure_cookies` | HTTPS'te `true`. `--no-tls` ile kurduysanız `false` |
+| `debug` | Üretimde her zaman `false` |
+
+Düzenledikten sonra:
+
+```bash
+sudo php -l /etc/kunye/config.php          # sözdizimi denetimi
+sudo systemctl reload php8.3-fpm
+```
+
+### 5. Gerçek TLS sertifikası
+
+Sunucunun internetten erişilebilen bir alan adı varsa Let's Encrypt kullanın:
+
+```bash
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d kunye.kurum.com.tr
+```
+
+Kurum içi sertifika otoriteniz varsa, sertifikayı ve anahtarı Nginx'in kullandığı yollara koyun:
+
+```bash
+sudo cp kunye.crt /etc/ssl/kunye/kunye.crt          # sunucu + ara sertifikalar (fullchain)
+sudo cp kunye.key /etc/ssl/kunye/kunye.key
+sudo chmod 600 /etc/ssl/kunye/kunye.key
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 6. Kurulumu doğrulama
+
+```bash
+# Servisler ayakta mı?
+systemctl is-active nginx php8.3-fpm mariadb
+
+# Uygulama yanıt veriyor mu? (giriş sayfası 200, korumalı sayfa 303)
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/login
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/activities
+
+# Kaynak kodu dışarıdan okunamıyor mu? (404 beklenir)
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/bootstrap.php
+
+# Yedek zamanlayıcısı kurulu mu?
+systemctl list-timers 'kunye-*' --no-pager
+
+# İlk yedeği hemen alıp doğrulayın
+sudo systemctl start kunye-backup.service
+sudo sh -c 'cd /var/backups/kunye/$(ls -t /var/backups/kunye | head -1) && sha256sum -c SHA256SUMS'
+```
+
+Başka bir site de varsa `localhost` yerine `--domain` ile verdiğiniz adı kullanın: `curl -sk --resolve kunye.kurum.local:443:127.0.0.1 https://kunye.kurum.local/login`.
+
+Panelde **KVKK uyum durumu** kartı görünüyorsa kurulum tamamdır. Yeni kurulumda skor düşük ve eksik listesi uzun olur, çünkü henüz faaliyet girilmemiştir.
+
+### Güncelleme
+
+Betik tekrar çalıştırılabilir: verilere dokunmaz, yalnızca kodu günceller ve bekleyen migration'ları uygular. Mevcut `config.php` korunur.
+
+```bash
+sudo systemctl start kunye-backup.service      # önce yedek
+cd ~/kunye
+git pull
+sudo ./deploy/install.sh --domain kunye.kurum.local
+```
+
+Sürüm numarası sayfa altbilgisinde görünür.
+
+### Demo
+
+Sunum ya da deneme için, yönetici yerine hayali "Örnek Lojistik A.Ş." verisini yükler:
+
+```bash
+sudo ./deploy/install.sh --domain localhost --demo
+```
+
+| Demo kullanıcısı | Rol |
+|---|---|
+| `admin@ornek-lojistik.test` | Yönetici |
+| `ayse@ornek-lojistik.test` | Düzenleyici (metinleri onaya sunan) |
+| `mehmet@ornek-lojistik.test` | Onaylayıcı |
+| `zeynep@ornek-lojistik.test` | Düzenleyici |
+| `denetci@ornek-lojistik.test` | İzleyici |
+
+Hepsinin parolası `demo-parola-2026`. Demo verisi boş olmayan bir veritabanına yüklenmez. **Demo kurulumu gerçek veriyle kullanmayın:** parolalar herkesçe bilinir.
+
+Demoda 8 kayıt ortamı, 8 alıcı, 8 faaliyet (biri taslak), 5 metin (biri incelemede), 5 başvuru ve 3 imha kaydı var. Bazı eksikler bilerek bırakıldı: bildirilmemiş standart sözleşme, veri işleyen sözleşmesi olmayan alıcı, süresi geçmiş başvuru, onaydan sonra değişen faaliyet. Uyum skoru bu yüzden 54 çıkar.
+
+Onay akışını denemek için: `ayse` ile girip incelemedeki metni açın, sonra `mehmet` ile girip onaylayın.
+
+### Aynı sunucuda başka site
+
+Künye kendi Nginx sitesi, PHP-FPM havuzu, veritabanı ve sertifikasıyla kurulur; aynı sunucudaki başka bir siteye dokunmaz. Nginx gelen isteği adına göre doğru siteye yönlendirir, bu yüzden her site için ayrı bir `--domain` verin ve DNS ya da `hosts` kaydını buna göre açın. İki site aynı IP'yi paylaşabilir.
+
+Betik Nginx'in Ubuntu ile gelen varsayılan sitesini (`sites-enabled/default`) kapatır. O siteyi kullanıyorsanız kurulumdan sonra yeniden bağlayın.
+
+### Dizinler
+
+| Yol | İçerik | Sahip / izin |
+|---|---|---|
+| `/opt/kunye` | Kod | `root`, uygulama yazamaz |
+| `/opt/kunye/public` | Web'e açık tek klasör | |
+| `/etc/kunye/config.php` | Veritabanı parolaları | `root:kunye` 640 |
+| `/var/lib/kunye/sessions` | Oturum dosyaları | `kunye` 750 |
+| `/var/backups/kunye` | Gece yedekleri (14 gün) | `root` 700 |
+| `/etc/ssl/kunye` | TLS sertifikası ve anahtarı | anahtar 600 |
+
+### Yedek ve geri dönüş
+
+`kunye-backup.timer` her gece 03:15'te (Türkiye saati) veritabanını tetikleyicilerle birlikte döker, `SHA256SUMS` dosyası üretir ve 14 günden eski yedekleri siler.
+
+```bash
+systemctl list-timers 'kunye-*'
+journalctl -u kunye-backup.service -n 20
+```
+
+Geri dönüş:
 
 ```bash
 cd /var/backups/kunye/YYYYMMDD-HHMMSS
@@ -202,7 +435,31 @@ sha256sum -c SHA256SUMS
 gunzip -c kunye.sql.gz | sudo mariadb kunye
 ```
 
-Döküm tetikleyicileri de içerir.
+Yedekler aynı sunucuda durur. Sunucu kaybına karşı `/var/backups/kunye` klasörünü düzenli olarak başka bir yere kopyalayın.
+
+### Sorun giderme
+
+| Belirti | Olası neden | Çözüm |
+|---|---|---|
+| Betik `Could not get lock` diyor | Ubuntu arka planda güncelleme yapıyor | Birkaç dakika bekleyip betiği yeniden çalıştırın |
+| `sudo: ./deploy/install.sh: command not found` | Dosya Windows'ta kopyalanıp çalıştırma izni kaybolmuş | `sudo bash ./deploy/install.sh ...` ile çalıştırın |
+| Tarayıcı "bağlantı reddedildi" diyor | Ad çözümlenmiyor ya da güvenlik duvarı | `hosts` kaydını ve `sudo ufw status` çıktısını denetleyin; NAT'ta port yönlendirmesini kontrol edin |
+| Başka bir sitenin sayfası açılıyor | Tarayıcıya yazılan ad `--domain` ile uyuşmuyor | Adresi `--domain` ile verdiğiniz adla açın |
+| `502 Bad Gateway` | PHP-FPM çalışmıyor | `sudo systemctl status php8.3-fpm` ve `sudo journalctl -u php8.3-fpm -n 50` |
+| "Yapılandırma bulunamadı" | `/etc/kunye/config.php` yok ya da okunamıyor | Betiği yeniden çalıştırın; izin `root:kunye 640` olmalı |
+| "Veritabanına bağlanılamadı" | MariaDB kapalı | `sudo systemctl status mariadb` |
+| Giriş yapınca tekrar giriş sayfasına dönüyor | HTTP üzerinden açılmış ama `secure_cookies` açık | HTTPS ile açın ya da `--no-tls` kurulumda `secure_cookies` değerini `false` yapın |
+| "Çok fazla hatalı deneme" | 15 dakikada çok sayıda yanlış parola | 15 dakika bekleyin |
+| Metin onaya sunulamıyor | Kurum adresi girilmemiş ya da faaliyet eksik | **Ayarlar**'dan kurum bilgilerini girin; metindeki faaliyetlerin eksiklerini tamamlayın |
+| Yönetici parolası unutuldu | — | Aşağıdaki komutla yeni bir yönetici açın, onunla girip eski hesabın parolasını **Kullanıcılar** sayfasından sıfırlayın |
+
+Yeni yönetici açmak için:
+
+```bash
+sudo -u kunye php /opt/kunye/bin/create-user.php yeni@kurum.local "Ad Soyad" admin
+```
+
+Roller: `admin`, `editor`, `approver`, `viewer`.
 
 ## Testler
 
