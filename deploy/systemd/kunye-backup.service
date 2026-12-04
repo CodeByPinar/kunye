@@ -1,0 +1,9 @@
+[Unit]
+Description=Künye - veritabani yedegi
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kunye/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle
