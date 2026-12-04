@@ -7,7 +7,7 @@ $tabs = ['open' => 'Açık', 'responded' => 'Yanıtlandı', 'closed' => 'Kapatı
 <div class="page-head">
   <div>
     <h1>İlgili kişi başvuruları</h1>
-    <p class="muted">KVKK m.11 hakları için yapılan başvurular. Yanıt süresi başvurunun alındığı günden itibaren 30 gündür (m.13/2). Ret ya da kısmi kabulde gerekçe yazılır.</p>
+    <p class="muted">Kişilerin kendi verileri hakkındaki başvuruları: bilgi isteme, düzeltme, silme gibi. Yanıt en geç 30 gün içinde verilir (m.13). Reddederseniz ya da kısmen kabul ederseniz gerekçe yazmanız gerekir.</p>
   </div>
   <?php if (Auth::can('edit')): ?><div class="actions"><a class="btn btn-primary" href="/requests/new">Başvuru kaydet</a></div><?php endif; ?>
 </div>

@@ -5,7 +5,7 @@ use Kunye\Kvkk;
 <div class="page-head">
   <div>
     <h1>Kayıt ortamları</h1>
-    <p class="muted">Kişisel verilerin tutulduğu uygulamalar, veritabanları ve fiziksel arşivler. Saklama ve imha politikasında ve imha tutanaklarında kullanılır.</p>
+    <p class="muted">Kişisel verilerin tutulduğu yerler: yazılımlar, veritabanları, dosya sunucuları ve kâğıt arşivler. Saklama ve imha politikasında ve imha tutanaklarında kullanılır.</p>
   </div>
   <?php if (Auth::can('edit')): ?><div class="actions"><a class="btn btn-primary" href="/systems/new">Yeni ortam</a></div><?php endif; ?>
 </div>

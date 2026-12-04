@@ -381,10 +381,14 @@ test('TOTP doğrulaması ve aynı kodun tekrar kullanılamaması', function () {
 test('iş günü hesabı hafta sonunu atlar', fn () => ok(Kvkk::addBusinessDays('2024-03-08', 1) === '2024-03-11'));
 
 echo "\nSayfalar (duman testi)\n";
-$routes = require __DIR__ . '/../src/routes.php';
-foreach (glob(__DIR__ . '/../src/routes/*.php') as $file) {
-    $routes = array_merge($routes, require $file);
-}
+// Yol dosyaları kendi değişkenlerini tanımlar; testin değişkenlerini ezmesinler.
+$routes = (static function (): array {
+    $r = require __DIR__ . '/../src/routes.php';
+    foreach (glob(__DIR__ . '/../src/routes/*.php') as $file) {
+        $r = array_merge($r, require $file);
+    }
+    return $r;
+})();
 $get = static function (string $path) use ($routes): string {
     foreach ($routes as [$m, $pattern, $handler]) {
         if ($m === 'GET' && preg_match('#^' . $pattern . '$#u', $path, $match)) {
@@ -398,7 +402,7 @@ $pages = ['/', '/activities', '/activities?status=all', "/activities/$a1", "/act
     '/systems', "/systems/$sysCode", '/systems/new', '/recipients', "/recipients/$usCode", "/recipients/$usCode/edit", '/recipients/new',
     '/reference/categories', '/reference/measures', '/notices', "/notices/$n1", "/notices/$n1/edit", "/notices/$n1/v2", "/notices/$rz", '/notices/new',
     '/requests', '/requests?status=all', "/requests/$b1", "/requests/$b1/letter", '/requests/new',
-    '/disposal', "/disposal/$d1", "/disposal/$d1/print", '/disposal/new', '/policy', '/users', '/settings', '/audit', '/me/security', "/p/$n1"];
+    '/disposal', "/disposal/$d1", "/disposal/$d1/print", '/disposal/new', '/policy', '/users', '/settings', '/setup', '/notices/new?kind=consent', '/audit', '/me/security', "/p/$n1"];
 foreach ($pages as $p) {
     test("GET $p", function () use ($get, $p) {
         [$path, $q] = array_pad(explode('?', $p, 2), 2, '');
@@ -408,9 +412,29 @@ foreach ($pages as $p) {
         ok(str_contains($html, '</html>') && !str_contains($html, 'Warning:') && !str_contains($html, 'Deprecated:'), 'sayfa eksik ya da uyarı içeriyor');
     });
 }
+test('adım adım formlar işaretlenmiş', function () use ($get) {
+    foreach (['/activities/new', '/recipients/new', '/requests/new', '/notices/new', '/setup'] as $p) {
+        $html = $get($p);
+        ok(str_contains($html, 'data-stepper') && substr_count($html, 'class="step') >= 3 && str_contains($html, 'data-step-submit'), "$p adım adım değil");
+    }
+});
+test('kurulum yapılmadıysa yöneticiye panelde kurulum kartı görünür', function () use ($get) {
+    Db::exec("REPLACE INTO settings (k, v) VALUES ('setup_done', '0')");
+    settings_reset();
+    $html = $get('/');
+    Db::exec("REPLACE INTO settings (k, v) VALUES ('setup_done', '1')");
+    settings_reset();
+    ok(str_contains($html, 'href="/setup"') && !str_contains($get('/'), 'href="/setup"'));
+});
+test('kurulum sihirbazı mevcut birimleri ve kurum bilgisini doldurur', function () use ($get) {
+    $html = $get('/setup');
+    $dept = (string) Db::value('SELECT name FROM departments WHERE is_active = 1 ORDER BY name LIMIT 1');
+    ok($dept !== '' && str_contains($html, e($dept)) && str_contains($html, 'name="org_address"'));
+});
 test('yayımlanmamış metnin herkese açık sayfası 404', fn () => throws(fn () => $get("/p/$rz"), 'yayında değil'));
 Auth::actAs($mk('viewer@test.local', 'viewer'));
 test('izleyici yönetim sayfalarını açamaz', fn () => throws(fn () => $get('/users')));
+test('izleyici kurulum sihirbazını açamaz', fn () => throws(fn () => $get('/setup')));
 test('izleyici yeni faaliyet formunu açamaz', fn () => throws(fn () => $get('/activities/new')));
 
 echo "\n" . ($failed ? "\033[31m$failed başarısız\033[0m, " : '') . "$passed başarılı\n";

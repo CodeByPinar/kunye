@@ -60,6 +60,7 @@ foreach ([
     'org_web'     => 'https://ornek-lojistik.test',
     'org_contact' => 'Ayşe Kaya (KVKK irtibat kişisi)',
     'verbis_no'   => 'VRB-0000-DEMO',
+    'setup_done'  => '1',
 ] as $k => $v) {
     Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
 }

@@ -7,7 +7,7 @@ $isAdmin = Auth::can('admin');
 <div class="page-head">
   <div>
     <h1><?= e($title) ?></h1>
-    <p class="muted">Faaliyet formunda seçilen başvuru listesi. Kullanılan kayıt silinmez; kullanım dışı bırakılır ve yeni faaliyetlerde görünmez.</p>
+    <p class="muted">Faaliyet formunda seçilen hazır liste. Kullanılmış bir kayıt silinmez; kapatılır ve yeni faaliyetlerde görünmez.</p>
   </div>
 </div>
 <nav class="tabs">

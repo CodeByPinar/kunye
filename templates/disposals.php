@@ -7,7 +7,7 @@ $tabs = ['' => 'Tümü', 'planned' => 'Planlanan', 'completed' => 'Tamamlanan', 
 <div class="page-head">
   <div>
     <h1>İmha kayıtları</h1>
-    <p class="muted">Silme, yok etme ve anonim hâle getirme işlemleri. Periyodik imha en fazla 6 ayda bir yapılır (Yönetmelik m.11); tamamlanan kayıt değiştirilemez, silinemez ve en az 3 yıl saklanır (m.7/3).</p>
+    <p class="muted">Saklama süresi dolan verilerin silinmesi, yok edilmesi ya da anonim hâle getirilmesi. Periyodik imha en geç 6 ayda bir yapılır (Yönetmelik m.11). Tamamlanan kayıt değiştirilemez ve en az 3 yıl saklanır.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/policy">Saklama ve imha politikası</a>

@@ -7,7 +7,7 @@ $tabs = ['current' => 'Güncel', 'active' => 'Yürürlükte', 'draft' => 'Taslak
 <div class="page-head">
   <div>
     <h1>Kişisel veri işleme envanteri</h1>
-    <p class="muted">Her satır bir işleme faaliyeti: amaç, veri kategorileri ve hukuki sebepleri, ilgili kişi grupları, alıcılar, saklama süresi ve tedbirler (Silme, Yok Etme veya Anonim Hale Getirme Yönetmeliği m.5; VERBİS).</p>
+    <p class="muted">Kurumda kişisel veri kullanılan her iş bir faaliyettir: bordro, işe alım, kamera kaydı, müşteri kaydı gibi. Her faaliyette amaç, hangi verilerin hangi dayanakla kullanıldığı, kimlerle paylaşıldığı ve ne kadar saklandığı tutulur. VERBİS'e girilecek bilgiler buradan çıkar.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/activities.csv">VERBİS CSV</a>
@@ -27,7 +27,7 @@ $tabs = ['current' => 'Güncel', 'active' => 'Yürürlükte', 'draft' => 'Taslak
   <input type="search" name="q" value="<?= e($f['q']) ?>" placeholder="Kod, ad, amaç">
   <select name="dept"><?= options(id_map($depts), $f['dept'], 'Tüm birimler') ?></select>
   <select name="category"><?= options(id_map($categories), $f['category'], 'Tüm veri kategorileri') ?></select>
-  <select name="subject"><?= options(id_map($subjects), $f['subject'], 'Tüm ilgili kişi grupları') ?></select>
+  <select name="subject"><?= options(id_map($subjects), $f['subject'], 'Tüm kişi grupları') ?></select>
   <label class="check"><input type="checkbox" name="special" value="1"<?= $f['special'] === '1' ? ' checked' : '' ?>> Özel nitelikli</label>
   <label class="check"><input type="checkbox" name="abroad" value="1"<?= $f['abroad'] === '1' ? ' checked' : '' ?>> Yurt dışı aktarım</label>
   <button class="btn">Süz</button>

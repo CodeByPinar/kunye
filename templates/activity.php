@@ -35,10 +35,10 @@ $open = $a['status'] !== 'retired';
     </section>
 
     <section class="card">
-      <h2>Veri kategorileri ve hukuki sebepler</h2>
+      <h2>Kullanılan veriler ve dayanakları</h2>
       <?php if (!$a['data']): ?><p class="penalty">Veri kategorisi girilmemiş.</p><?php else: ?>
       <table class="list compact">
-        <thead><tr><th>Kategori</th><th>Hukuki sebep</th><th>Not</th></tr></thead>
+        <thead><tr><th>Veri türü</th><th>Dayanak (hukuki sebep)</th><th>Not</th></tr></thead>
         <tbody>
         <?php foreach ($a['data'] as $d): ?>
           <tr>

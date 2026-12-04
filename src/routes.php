@@ -24,6 +24,35 @@ const ORG_FIELDS = [
     'verbis_no'   => ['VERBİS kayıt numarası', 40],
 ];
 
+/** Ayarlar ve kurulum formundan kurum bilgileri ile süreleri okur ve doğrular. */
+$orgFromPost = static function (bool $requireAddress): array {
+    $vals = [];
+    foreach (ORG_FIELDS as $k => [$label, $max]) {
+        $vals[$k] = trim(mb_substr(post($k), 0, $max));
+    }
+    if ($vals['org_name'] === '') {
+        throw new \DomainException('Kurumun unvanını yazın.');
+    }
+    if ($requireAddress && $vals['org_address'] === '') {
+        throw new \DomainException('Kurumun adresini yazın; aydınlatma metinleri bu adresle hazırlanır.');
+    }
+    if ($vals['org_email'] !== '' && !filter_var($vals['org_email'], FILTER_VALIDATE_EMAIL)) {
+        throw new \DomainException('Başvuru e-posta adresi geçersiz.');
+    }
+    $nums = ['disposal_interval_months' => [1, 6, 'Periyodik imha aralığı 1–6 ay olmalı (Yönetmelik m.11).'],
+             'review_months'            => [1, 36, 'Gözden geçirme aralığı 1–36 ay olmalı.'],
+             'request_warn_days'        => [0, 30, 'Başvuru uyarı süresi 0–30 gün olmalı.']];
+    foreach ($nums as $k => [$min, $max, $msg]) {
+        $v = post($k);
+        if (!ctype_digit($v) || (int) $v < $min || (int) $v > $max) {
+            throw new \DomainException($msg);
+        }
+        $vals[$k] = $v;
+    }
+    $vals['require_2fa'] = post('require_2fa') === '1' ? '1' : '0';
+    return $vals;
+};
+
 return [
     // ---------------------------------------------------------------- Oturum
     ['GET', '/login', static function () {
@@ -158,31 +187,11 @@ return [
         return View::render('settings', ['title' => 'Ayarlar', 'fields' => ORG_FIELDS]);
     }],
 
-    ['POST', '/settings', static function () {
+    ['POST', '/settings', static function () use ($orgFromPost) {
         Auth::require('admin');
-        guard(static function () {
-            $vals = [];
-            foreach (ORG_FIELDS as $k => [$label, $max]) {
-                $vals[$k] = mb_substr(post($k), 0, $max);
-            }
-            if ($vals['org_name'] === '') {
-                throw new \DomainException('Veri sorumlusunun unvanı boş olamaz.');
-            }
-            if ($vals['org_email'] !== '' && !filter_var($vals['org_email'], FILTER_VALIDATE_EMAIL)) {
-                throw new \DomainException('Başvuru e-posta adresi geçersiz.');
-            }
-            $nums = ['disposal_interval_months' => [1, 6, 'Periyodik imha aralığı 1–6 ay olmalı (Yönetmelik m.11).'],
-                     'review_months'            => [1, 36, 'Gözden geçirme aralığı 1–36 ay olmalı.'],
-                     'request_warn_days'        => [0, 30, 'Başvuru uyarı süresi 0–30 gün olmalı.']];
-            foreach ($nums as $k => [$min, $max, $msg]) {
-                $v = post($k);
-                if (!ctype_digit($v) || (int) $v < $min || (int) $v > $max) {
-                    throw new \DomainException($msg);
-                }
-                $vals[$k] = $v;
-            }
+        guard(static function () use ($orgFromPost) {
+            $vals = $orgFromPost(false);
             $vals['apply_note'] = mb_substr(post('apply_note'), 0, 2000);
-            $vals['require_2fa'] = post('require_2fa') === '1' ? '1' : '0';
             foreach ($vals as $k => $v) {
                 Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
             }
@@ -190,6 +199,41 @@ return [
             Audit::log('settings.update', 'settings', null, $vals);
             flash('ok', 'Ayarlar kaydedildi.');
         }, '/settings');
+    }],
+
+    // İlk kurulum sihirbazı: kurum bilgileri, birimler, süreler. Ayarlar sayfasıyla aynı doğrulama.
+    ['GET', '/setup', static function () {
+        Auth::require('admin');
+        return View::render('setup', [
+            'title'  => 'İlk kurulum',
+            'fields' => ORG_FIELDS,
+            'depts'  => array_column(Db::all('SELECT name FROM departments WHERE is_active = 1 ORDER BY name'), 'name'),
+        ]);
+    }],
+
+    ['POST', '/setup', static function () use ($orgFromPost) {
+        Auth::require('admin');
+        guard(static function () use ($orgFromPost) {
+            $vals = $orgFromPost(true) + ['setup_done' => '1'];
+            $names = array_values(array_unique(array_filter(array_map(
+                static fn ($l) => trim(mb_substr($l, 0, 120)), preg_split('/\r?\n/', post('departments'))))));
+            Db::tx(static function () use ($vals, $names) {
+                foreach ($vals as $k => $v) {
+                    Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
+                }
+                foreach ($names as $n) {
+                    if (Db::value('SELECT 1 FROM departments WHERE name = ?', [$n])) {
+                        Db::exec('UPDATE departments SET is_active = 1 WHERE name = ?', [$n]);
+                    } else {
+                        Db::insert('INSERT INTO departments (name) VALUES (?)', [$n]);
+                    }
+                }
+                settings_reset();
+                Audit::log('settings.setup', 'settings', null, $vals + ['departments' => $names]);
+            });
+            flash('ok', 'Kurulum tamamlandı. Şimdi ilk işleme faaliyetinizi ekleyin.');
+            return '/activities/new';
+        }, '/setup');
     }],
 
     // ---------------------------------------------------------------- Hesap

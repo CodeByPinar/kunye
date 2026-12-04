@@ -228,29 +228,29 @@ final class Activities
     {
         $out = [];
         if (!$a['data']) {
-            $out[] = ['crit', 'Veri kategorisi ve hukuki sebep girilmemiş.'];
+            $out[] = ['crit', 'Hangi verilerin hangi dayanakla kullanıldığı girilmemiş.'];
         }
         if (!$a['subjects']) {
-            $out[] = ['crit', 'İlgili kişi grubu seçilmemiş.'];
+            $out[] = ['crit', 'Verisi işlenen kişi grubu seçilmemiş.'];
         }
         if ($a['retention_months'] === null || !$a['retention_basis'] || !$a['disposal_method']) {
-            $out[] = ['high', 'Azami saklama süresi, dayanağı ya da imha yöntemi eksik.'];
+            $out[] = ['high', 'Saklama süresi, sürenin dayanağı ya da süre dolunca ne yapılacağı eksik.'];
         }
         if ($a['channels'] === '') {
-            $out[] = ['high', 'Verinin toplanma yöntemi (kanal) seçilmemiş.'];
+            $out[] = ['high', 'Verinin nereden geldiği seçilmemiş.'];
         }
         if (!$a['systems']) {
-            $out[] = ['med', 'Verinin tutulduğu kayıt ortamı seçilmemiş.'];
+            $out[] = ['med', 'Verinin nerede tutulduğu (kayıt ortamı) seçilmemiş.'];
         }
         if (!$a['measures']) {
-            $out[] = ['med', 'Alınan idari ve teknik tedbir seçilmemiş.'];
+            $out[] = ['med', 'Verilerin nasıl korunduğu (tedbirler) seçilmemiş.'];
         }
         $special = array_filter($a['data'], static fn ($d) => (int) $d['special'] === 1);
         if ($special && !array_filter($a['measures'], static fn ($m) => (int) $m['special'] === 1)) {
-            $out[] = ['high', 'Özel nitelikli veri işleniyor ama özel nitelikli verilere yönelik ek tedbir seçilmemiş (Kurul 2018/10).'];
+            $out[] = ['high', 'Özel nitelikli veri (sağlık, biyometrik…) kullanılıyor ama bunlara yönelik ek tedbir seçilmemiş (Kurul 2018/10).'];
         }
         if ($a['automated_decision'] && !in_array(true, array_map(static fn ($n) => $n['kind'] === 'notice', $a['notices']), true)) {
-            $out[] = ['med', 'Otomatik karar veriliyor; ilgili kişinin itiraz hakkı aydınlatma metninde yer almalı.'];
+            $out[] = ['med', 'Otomatik karar veriliyor; kişinin buna itiraz hakkı aydınlatma metninde yer almalı.'];
         }
         foreach ($a['recipients'] as $r) {
             foreach (Registers::recipientIssues($r) as [$sev, $msg]) {

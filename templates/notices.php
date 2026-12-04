@@ -5,7 +5,7 @@ use Kunye\Kvkk;
 <div class="page-head">
   <div>
     <h1>Aydınlatma ve açık rıza metinleri</h1>
-    <p class="muted">Metin, bağlı faaliyetlerden üretilir. Onaya sunulduğunda dondurulur; onaylayan, sunan kişiden farklı olmalıdır. Onaylı sürüm değiştirilemez, SHA-256 özeti saklanır.</p>
+    <p class="muted">Kişilere verilerinin neden ve nasıl kullanıldığını anlatan metinler. İçerik seçtiğiniz faaliyetlerden üretilir. Onaya sunulan metni başka bir kişi onaylar; onaylanan sürüm değiştirilemez.</p>
   </div>
   <?php if (Auth::can('edit')): ?>
   <div class="actions">
@@ -15,7 +15,7 @@ use Kunye\Kvkk;
   <?php endif; ?>
 </div>
 <?php if (!$rows): ?>
-  <section class="card empty"><p class="muted">Henüz metin yok. Her ilgili kişi grubu (çalışan, aday, müşteri, ziyaretçi…) için bir aydınlatma metni hazırlanır.</p></section>
+  <section class="card empty"><p class="muted">Henüz metin yok. Verisini işlediğiniz her kişi grubu (çalışan, aday, müşteri, ziyaretçi…) için bir aydınlatma metni hazırlanır.</p></section>
 <?php else: ?>
 <div class="table-wrap">
   <table class="list">

@@ -21,6 +21,14 @@ $maxBasis = max(1, ...array_map(static fn ($d) => (int) $d['n'], $byBasis ?: [['
   <?php endif; ?>
 </div>
 
+<?php if (Auth::can('admin') && setting('setup_done', '1') !== '1'): ?>
+<section class="card setup-banner">
+  <div><h2>Kuruluma başlayın</h2>
+    <p class="muted">Kurum bilgilerini, birimleri ve süreleri dört kısa adımda girin. Aydınlatma metinleri bu bilgilerle hazırlanır.</p></div>
+  <a class="btn btn-primary" href="/setup">Başla →</a>
+</section>
+<?php endif; ?>
+
 <section class="kpis five">
   <a class="kpi" href="/activities?status=active"><span class="kpi-label">Yürürlükteki faaliyet</span><span class="kpi-value"><?= (int) $c['counts']['active'] ?></span>
     <span class="kpi-note"><?= (int) $c['counts']['drafts'] ?> taslak</span></a>
@@ -98,7 +106,7 @@ $maxBasis = max(1, ...array_map(static fn ($d) => (int) $d['n'], $byBasis ?: [['
     <?php endif; ?>
   </section>
   <section class="card">
-    <h2>Hukuki sebeplerin dağılımı <small class="muted">yürürlükteki faaliyetlerde, veri kategorisi başına</small></h2>
+    <h2>Veriler hangi dayanakla kullanılıyor? <small class="muted">yürürlükteki faaliyetlerde, veri türü başına</small></h2>
     <?php if (!$byBasis): ?><p class="muted">Henüz yürürlükte faaliyet yok.</p><?php else: ?>
     <div class="mini-bars">
       <?php foreach ($byBasis as $b): ?>

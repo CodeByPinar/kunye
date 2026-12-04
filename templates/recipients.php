@@ -6,7 +6,7 @@ use Kunye\Registers;
 <div class="page-head">
   <div>
     <h1>Alıcılar ve aktarımlar</h1>
-    <p class="muted">Kişisel verilerin aktarıldığı veri işleyenler, bağımsız veri sorumluları ve kamu kurumları. Yurt dışındaki alıcıda KVKK m.9 dayanağı; veri işleyende m.12 sözleşmesi aranır.</p>
+    <p class="muted">Kişisel verileri gönderdiğiniz kurum ve firmalar. Yurt dışındaki alıcı için kanunun 9. maddesindeki bir dayanak (çoğunlukla standart sözleşme), sizin adınıza veri işleyen firma için yazılı sözleşme gerekir.</p>
   </div>
   <?php if (Auth::can('edit')): ?><div class="actions"><a class="btn btn-primary" href="/recipients/new">Yeni alıcı</a></div><?php endif; ?>
 </div>

@@ -10,20 +10,20 @@ $groups = [
     ],
     'Envanter' => [
         '/activities' => ['İşleme faaliyetleri', 'view', 'drafts', 'list'],
-        '/recipients' => ['Alıcılar ve aktarımlar', 'view', 'transfers', 'truck'],
+        '/recipients' => ['Alıcılar', 'view', 'transfers', 'truck'],
         '/systems'    => ['Kayıt ortamları', 'view', null, 'server'],
     ],
-    'İlgili kişi' => [
-        '/notices'  => ['Aydınlatma ve rıza', 'view', 'review', 'doc'],
-        '/requests' => ['Başvurular', 'view', 'requests', 'inbox'],
+    'Kişiler' => [
+        '/notices'  => ['Aydınlatma metinleri', 'view', 'review', 'doc'],
+        '/requests' => ['Kişi başvuruları', 'view', 'requests', 'inbox'],
     ],
     'İmha' => [
         '/disposal' => ['İmha kayıtları', 'view', 'disposal', 'trash'],
         '/policy'   => ['Saklama ve imha politikası', 'view', null, 'print'],
     ],
     'Listeler' => [
-        '/reference/categories'  => ['Veri kategorileri', 'view', null, 'tags'],
-        '/reference/subjects'    => ['İlgili kişi grupları', 'view', null, 'users'],
+        '/reference/categories'  => ['Veri türleri', 'view', null, 'tags'],
+        '/reference/subjects'    => ['Kişi grupları', 'view', null, 'users'],
         '/reference/measures'    => ['Tedbirler', 'view', null, 'lock'],
         '/reference/departments' => ['Birimler', 'view', null, 'folder'],
     ],

@@ -1,5 +1,5 @@
 <div class="page-head"><div><h1>Kullanıcılar</h1>
-<p class="muted">Görevler ayrılığı: onaylayıcı, kendi onaya sunduğu aydınlatma metnini onaylayamaz.</p></div></div>
+<p class="muted">Bir metni onaya sunan kişi onu onaylayamaz; bu yüzden en az iki kişi gerekir (biri düzenleyici, biri onaylayıcı).</p></div></div>
 
 <section class="card">
   <table class="list">

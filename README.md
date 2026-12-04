@@ -78,6 +78,17 @@ Faaliyetler birim, veri kategorisi, ilgili kişi grubu, özel nitelikli veri ve 
 Her kategori için hukuki sebep, saklama süresi, kayıt ortamları ve tedbirler. Sağ sütunda eksikler, bağlı metinler ve imha kayıtları.
 </details>
 
+<details>
+<summary>Yeni faaliyet: adım adım form</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/faaliyet-ekle-dark.png">
+  <img src="docs/screenshots/faaliyet-ekle-light.png" alt="Yeni faaliyet formu: faaliyet, kişiler, veriler, paylaşım, saklama, tedbirler ve özet adımları">
+</picture>
+
+Yedi adım: faaliyet, kimin verisi, hangi veriler, kimlerle paylaşılıyor, ne kadar saklanıyor, nasıl korunuyor, özet. Her adımda neyin neden sorulduğu yazar; son adımda girilenlerin özeti görünür.
+</details>
+
 ### Alıcılar ve yurt dışı aktarım
 
 <picture>
@@ -86,6 +97,17 @@ Her kategori için hukuki sebep, saklama süresi, kayıt ortamları ve tedbirler
 </picture>
 
 Yurt dışındaki alıcıda m.9 dayanağı zorunludur. Standart sözleşme 5 iş günü içinde bildirilmezse kritik eksik olarak işaretlenir.
+
+<details>
+<summary>Yeni alıcı</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alici-ekle-dark.png">
+  <img src="docs/screenshots/alici-ekle-light.png" alt="Yeni alıcı formu: alıcının rolü açıklamalı seçeneklerle">
+</picture>
+
+Rol seçenekleri örnekle açıklanır. Ülke TR değilse yurt dışı aktarım alanları, rol "veri işleyen" ise sözleşme tarihi açılır.
+</details>
 
 ### Aydınlatma ve açık rıza metinleri
 
@@ -97,11 +119,16 @@ Yurt dışındaki alıcıda m.9 dayanağı zorunludur. Standart sözleşme 5 iş
 Metin bağlı faaliyetlerden üretilir. Onaya sunulunca dondurulur, onaylanınca SHA-256 ile mühürlenir. Onaydan sonra faaliyet değişirse metin "güncel değil" olarak işaretlenir.
 
 <details>
-<summary>Metin listesi ve herkese açık sayfa</summary>
+<summary>Metin listesi, yeni metin ve herkese açık sayfa</summary>
 <br>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/metinler-dark.png">
   <img src="docs/screenshots/metinler-light.png" alt="Metin listesi: yayındaki sürüm, açık sürüm ve güncellik">
+</picture>
+<br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/metin-ekle-dark.png">
+  <img src="docs/screenshots/metin-ekle-light.png" alt="Yeni metin formu: kişi grubu, faaliyetler, paragraflar ve özet adımları">
 </picture>
 <br><br>
 <img src="docs/screenshots/herkese-acik-metin.png" alt="Herkese açık aydınlatma metni sayfası">
@@ -127,6 +154,17 @@ Yayımlanan metin `/p/KOD` adresinden giriş yapmadan okunur; web sitesine bağl
 Son gün, alınma tarihinden 30 gün sonrasıdır. Kimlik doğrulama, sorumlu atama, not ve yanıt adımları zaman çizelgesine işlenir.
 </details>
 
+<details>
+<summary>Yeni başvuru</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/basvuru-ekle-dark.png">
+  <img src="docs/screenshots/basvuru-ekle-light.png" alt="Yeni başvuru formu: başvuru, başvuran, talep ve özet adımları">
+</picture>
+
+Dört adım: başvuru ne zaman ve nasıl geldi, başvuran kim, ne istiyor, özet.
+</details>
+
 ### Saklama ve imha
 
 <picture>
@@ -135,6 +173,15 @@ Son gün, alınma tarihinden 30 gün sonrasıdır. Kimlik doğrulama, sorumlu at
 </picture>
 
 Periyodik imha aralığı en fazla 6 aydır (Yönetmelik m.11). Tamamlanan imha için tutanak yazdırılır; kayıt değiştirilemez ve silinemez.
+
+### İlk kurulum
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/kurulum-dark.png">
+  <img src="docs/screenshots/kurulum-light.png" alt="İlk kurulum sihirbazı: kurum, iletişim, birimler, süreler">
+</picture>
+
+Yönetici ilk girişte buraya yönlendirilir: kurum bilgileri, başvuru adresleri, birimler, süreler ve iki adımlı doğrulama. Sonra ilk faaliyet formu açılır.
 
 ## Kurulum
 
@@ -275,10 +322,9 @@ Bu parola bir daha gösterilmeyecek.
    VirtualBox NAT kullanıyorsanız IP yerine `127.0.0.1` yazın ve adresin sonuna port ekleyin: `https://kunye.kurum.local:8443`.
 
 2. **Tarayıcıda açın:** `https://kunye.kurum.local`. Sertifika kendinden imzalı olduğu için tarayıcı uyarı gösterir; bu beklenen durumdur. Gerçek sertifika için [5. adım](#5-gerçek-tls-sertifikası).
-3. **Giriş yapın** ve **Hesabım → Güvenlik** sayfasından:
-   - geçici parolayı değiştirin,
-   - iki adımlı doğrulamayı (TOTP) açın.
-4. **Kullanıcılar** sayfasından ekibinizi ekleyin. Geçici parolayı (en az 12 karakter) siz belirlersiniz; kişiye güvenli bir yoldan iletin ve ilk girişte değiştirmesini isteyin. Roller:
+3. **Giriş yapın.** Yönetici ilk girişte **kurulum sihirbazına** yönlendirilir; kurum bilgilerini orada girersiniz ([4. adım](#4-kurum-bilgileri)).
+4. **Hesabınızı koruyun.** Sağ üstteki adınıza tıklayıp geçici parolayı değiştirin ve iki adımlı doğrulamayı (TOTP) açın.
+5. **Kullanıcılar** sayfasından ekibinizi ekleyin. Geçici parolayı (en az 12 karakter) siz belirlersiniz; kişiye güvenli bir yoldan iletin ve ilk girişte değiştirmesini isteyin. Roller:
 
 | Rol | Yapabilecekleri |
 |---|---|
@@ -291,7 +337,7 @@ Metni onaya sunan kişi onu onaylayamaz. Bu yüzden küçük bir ekipte bile en 
 
 ### 4. Kurum bilgileri
 
-**Ayarlar** sayfasından girilir. Aydınlatma metinleri bu bilgilerle üretilir; veri sorumlusu adresi girilmeden hiçbir metin onaya sunulamaz.
+İlk girişte açılan kurulum sihirbazında dört adımda girilir: kurum, iletişim, birimler, süreler. Sonradan **Ayarlar** sayfasından değiştirilebilir. Aydınlatma metinleri bu bilgilerle üretilir; kurum adresi girilmeden hiçbir metin onaya sunulamaz.
 
 | Alan | Nerede kullanılır |
 |---|---|
@@ -303,7 +349,7 @@ Metni onaya sunan kişi onu onaylayamaz. Bu yüzden küçük bir ekipte bile en 
 | Başvuru uyarısı (gün) | Son güne bu kadar gün kala başvuru uyarı olarak görünür |
 | İki adımlı doğrulama zorunlu | Açıksa 2FA'sı olmayan yönetici ve onaylayıcılar girişte kurulum sayfasına yönlendirilir |
 
-Sonra **Listeler** menüsünden birimleri (İnsan Kaynakları, Muhasebe…) ekleyin. Veri kategorileri, ilgili kişi grupları ve tedbirler hazır gelir; kuruma göre ekleyip kapatabilirsiniz.
+Birimler sihirbazda girilir; sonradan **Listeler → Birimler** sayfasından eklenir. Veri türleri, kişi grupları ve tedbirler hazır gelir; kuruma göre ekleyip kapatabilirsiniz.
 
 Önerilen başlangıç sırası: kayıt ortamları → alıcılar → işleme faaliyetleri → aydınlatma metinleri → onay ve yayın.
 
@@ -479,7 +525,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON kunye_test.* TO 'kunye_test_app'@'127.0.
 KUNYE_CONFIG=tests/config.test.php php tests/run.php
 ```
 
-121 test: şema ve tetikleyiciler, metin onay akışı, başvuru süreleri, imha, uyum skoru, denetim izi, CSV formül kaçışı, TOTP ve tüm sayfaların açılması. GitHub Actions her push'ta testleri çalıştırır ve kurulum betiğini temiz bir Ubuntu 24.04'te dener.
+127 test: şema ve tetikleyiciler, metin onay akışı, başvuru süreleri, imha, uyum skoru, denetim izi, CSV formül kaçışı, TOTP, kurulum sihirbazı, adım adım formlar ve tüm sayfaların açılması. GitHub Actions her push'ta testleri çalıştırır ve kurulum betiğini temiz bir Ubuntu 24.04'te dener.
 
 <details>
 <summary>Klasörler</summary>
