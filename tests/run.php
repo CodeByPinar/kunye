@@ -176,6 +176,16 @@ test('yurt içi alıcıda dayanak olamaz (CHECK)', fn () => throws(fn () => Db::
 test('bildirim tarihi imzadan önce olamaz (CHECK)', fn () => throws(fn () => Db::exec(
     "INSERT INTO recipients (code, name, role, recipient_group, country, transfer_mechanism, scc_signed_at, scc_notified_at)
      VALUES ('ALC-T-2', 'Z', 'processor', 'Tedarikçiler', 'US', 'scc', '2026-05-10', '2026-05-01')")));
+Kvkk::resetHolidays();
+test('5 iş günü bayramı atlar, arife iş günü sayılır (Kurban 2026)', fn () => ok(Kvkk::addBusinessDays('2026-05-22', 5) === '2026-06-03'));
+test('5 iş günü Ramazan Bayramını atlar (2026)', fn () => ok(Kvkk::addBusinessDays('2026-03-17', 5) === '2026-03-25'));
+test('yılbaşı tatili yıl geçişinde düşülür', fn () => ok(Kvkk::addBusinessDays('2026-12-31', 5) === '2027-01-08'));
+test('takvimin kapsamadığı yıl bildirilir', fn () => ok(Kvkk::uncoveredYears('2024-03-01', '2024-03-08') === [2024]
+    && Kvkk::uncoveredYears('2026-12-31', '2027-01-08') === []));
+test('kapsanmayan yıla taşan, bildirilmemiş standart sözleşmede uyarı çıkar', fn () => ok((bool) array_filter(Registers::recipientIssues(['role' => 'processor',
+    'dpa_signed_at' => '2024-01-02', 'transfer_mechanism' => 'scc', 'scc_signed_at' => '2024-01-02', 'scc_notified_at' => null]),
+    static fn ($i) => str_contains($i[1], 'Tatil takvimi 2024'))));
+test('m.6/3-f etiketi kanun metniyle uyumlu', fn () => ok(str_contains(Kvkk::BASES_SPECIAL['6_3f'], 'sosyal hizmetler ve sosyal yardım')));
 test('standart sözleşme bildirimi 5 iş günü (Cuma → Cuma)', fn () => ok(Registers::sccDeadline(['transfer_mechanism' => 'scc', 'scc_signed_at' => '2024-03-01']) === '2024-03-08'));
 test('süresi geçmiş bildirim kritik, veri işleme sözleşmesi eksikliği yüksek', function () {
     $iss = Registers::recipientIssues(['role' => 'processor', 'dpa_signed_at' => null, 'transfer_mechanism' => 'scc', 'scc_signed_at' => '2024-01-02', 'scc_notified_at' => null]);

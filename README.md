@@ -42,7 +42,7 @@ PHP 8.3 + MariaDB ile yazıldı. Framework, Composer bağımlılığı ve CDN yo
 | Modül | Kapsam |
 |---|---|
 | **İşleme envanteri** | Faaliyet başına amaç, ilgili kişi grupları, veri kategorileri, hukuki sebep (m.5 / m.6), saklama süresi, kayıt ortamları, alıcılar, tedbirler. VERBİS düzeninde CSV ve yazdırılabilir envanter. |
-| **Alıcılar ve aktarım** | Yurt içi / yurt dışı alıcılar, veri işleme sözleşmeleri, m.9 dayanağı, standart sözleşmenin 5 iş günü içinde Kurul'a bildirimi. |
+| **Alıcılar ve aktarım** | Yurt içi / yurt dışı alıcılar, veri işleme sözleşmeleri, m.9 dayanağı, standart sözleşmenin resmî tatiller düşülerek 5 iş günü içinde Kurul'a bildirimi. |
 | **Aydınlatma ve açık rıza** | Envanterden üretilen m.10 metinleri. Taslak → onaya sunma → onay akışı, SHA-256 ile mühürlenen sürümler, herkese açık yayın adresi. |
 | **Başvurular** | m.11 hakları, 30 günlük yanıt süresi, kimlik doğrulama, gerekçeli ret, değiştirilemez zaman çizelgesi, yanıt yazısı. |
 | **Saklama ve imha** | Periyodik imha takvimi (en fazla 6 ay), başvuru üzerine imha, imha tutanağı, envanterden üretilen saklama ve imha politikası. |
@@ -554,6 +554,7 @@ tests/       entegrasyon testleri
 - Hukuki görüş yerine geçmez. Üretilen metinler kurumun hukuk birimince gözden geçirilmelidir.
 - VERBİS'e doğrudan bağlanmaz; CSV dışa aktarım VERBİS'e elle giriş için düzenlenmiştir.
 - E-posta bildirimi yok.
+- Resmî tatil takvimi (`holidays` tablosu) 2026 ve 2027 yıllarını kapsar. Dinî bayram tarihleri her yıl değiştiği için yeni yıl, yeni bir migration ile eklenmelidir; kapsanmayan yıla taşan süre hesabında uyarı gösterilir.
 
 ## Lisans
 

@@ -25,8 +25,8 @@ final class Kvkk
         '6_3cc' => 'İlgili kişinin alenileştirmesi ve iradesine uygunluk (m.6/3-ç)',
         '6_3d'  => 'Bir hakkın tesisi, kullanılması veya korunması için zorunluluk (m.6/3-d)',
         '6_3e'  => 'Kamu sağlığı, tıbbi teşhis, tedavi ve bakım; sır saklama yükümlülüğü (m.6/3-e)',
-        '6_3f'  => 'İstihdam, iş sağlığı ve güvenliği, sosyal güvenlik alanlarında hukuki yükümlülük (m.6/3-f)',
-        '6_3g'  => 'Vakıf, dernek ve kâr amacı gütmeyen kuruluşların üyelerine yönelik faaliyetleri (m.6/3-g)',
+        '6_3f'  => 'İstihdam, iş sağlığı ve güvenliği, sosyal güvenlik, sosyal hizmetler ve sosyal yardım alanlarında hukuki yükümlülük (m.6/3-f)',
+        '6_3g'  => 'Siyasi, felsefi, dini veya sendikal amaçlı vakıf, dernek ve kâr amacı gütmeyen kuruluşların üye ve mensuplarına yönelik faaliyetleri (m.6/3-g)',
     ];
 
     /** Açık rızaya dayanan sebepler: bu faaliyetler ayrı bir açık rıza metni gerektirir. */
@@ -39,8 +39,8 @@ final class Kvkk
         '5_2e' => 'bir hakkın tesisi, kullanılması veya korunması', '5_2f' => 'temel hak ve özgürlüklerinize zarar vermemek kaydıyla meşru menfaatimiz',
         '6_3a' => 'açık rızanız', '6_3b' => 'kanunlarda açıkça öngörülmesi', '6_3c' => 'fiili imkânsızlık hâlinde hayatın veya beden bütünlüğünün korunması',
         '6_3cc' => 'verinin sizin tarafınızdan iradenize uygun olarak alenileştirilmiş olması', '6_3d' => 'bir hakkın tesisi, kullanılması veya korunması için zorunlu olması',
-        '6_3e' => 'kamu sağlığının korunması, tıbbi teşhis, tedavi ve bakım hizmetlerinin yürütülmesi', '6_3f' => 'istihdam, iş sağlığı ve güvenliği ile sosyal güvenlik alanlarındaki hukuki yükümlülüklerimiz',
-        '6_3g' => 'vakıf, dernek ve kâr amacı gütmeyen kuruluşların üyelerine yönelik faaliyetleri',
+        '6_3e' => 'kamu sağlığının korunması, tıbbi teşhis, tedavi ve bakım hizmetlerinin yürütülmesi', '6_3f' => 'istihdam, iş sağlığı ve güvenliği, sosyal güvenlik, sosyal hizmetler ve sosyal yardım alanlarındaki hukuki yükümlülüklerimiz',
+        '6_3g' => 'siyasi, felsefi, dini veya sendikal amaçlı vakıf, dernek ve kâr amacı gütmeyen kuruluşların üye ve mensuplarına yönelik faaliyetleri',
     ];
 
     /** KVKK m.11 ilgili kişi hakları. */
@@ -183,20 +183,56 @@ final class Kvkk
         return self::bases()[$code ?? ''] ?? '—';
     }
 
+    /** @var array<string,string>|null tarih → tür ('public' | 'half_day') */
+    private static ?array $holidays = null;
+
+    /** Testler ve tatil tablosu değiştiğinde önbelleği boşaltır. */
+    public static function resetHolidays(?array $days = null): void
+    {
+        self::$holidays = $days;
+    }
+
+    /** @return array<string,string> */
+    private static function holidays(): array
+    {
+        if (self::$holidays === null) {
+            self::$holidays = [];
+            foreach (Db::all('SELECT day, kind FROM holidays') as $h) {
+                self::$holidays[$h['day']] = $h['kind'];
+            }
+        }
+        return self::$holidays;
+    }
+
+    /** Tatil takviminin kapsadığı yıllar (settings.holiday_years). */
+    public static function holidayYears(): array
+    {
+        return array_map('intval', array_filter(array_map('trim', explode(',', setting('holiday_years')))));
+    }
+
     /**
-     * Bir tarihten sonraki N. iş günü (hafta sonu hariç; resmî tatiller
-     * kurumun takvimine göre ayrıca hesaba katılmalıdır).
+     * Bir tarihten sonraki N. iş günü. Başlangıç günü sayılmaz; cumartesi, pazar ve tatil
+     * takvimindeki tam gün resmî tatiller atlanır. Arife (yarım gün) iş günü sayılır, böylece
+     * süre ihtiyatlı (erken) biter.
      */
     public static function addBusinessDays(string $date, int $days): string
     {
+        $off = self::holidays();
         $d = new \DateTimeImmutable(substr($date, 0, 10));
         while ($days > 0) {
             $d = $d->modify('+1 day');
-            if ((int) $d->format('N') <= 5) {
+            if ((int) $d->format('N') <= 5 && ($off[$d->format('Y-m-d')] ?? '') !== 'public') {
                 $days--;
             }
         }
         return $d->format('Y-m-d');
+    }
+
+    /** [from, to] aralığında tatil takviminin kapsamadığı yıllar; boşsa hesap tatilleri bilerek yapılmıştır. */
+    public static function uncoveredYears(string $from, string $to): array
+    {
+        $covered = self::holidayYears();
+        return array_values(array_diff(range((int) substr($from, 0, 4), (int) substr($to, 0, 4)), $covered));
     }
 
     /** Ülke kodu → Türkçe ad (sık kullanılanlar); bilinmeyen kod olduğu gibi döner. */

@@ -115,7 +115,7 @@ final class Registers
     }
 
     /**
-     * Standart sözleşmenin Kurum'a bildirim son günü (imzadan itibaren 5 iş günü, KVKK m.9/4).
+     * Standart sözleşmenin Kurum'a bildirim son günü (imzadan itibaren 5 iş günü, resmî tatiller tatil takviminden düşülür).
      */
     public static function sccDeadline(array $r): ?string
     {
@@ -139,6 +139,9 @@ final class Registers
                 $out[] = ['high', 'Standart sözleşme Kuruma bildirilmeli: son gün ' . fmt_date($dl) . '.'];
             } elseif ($r['scc_notified_at'] > $dl) {
                 $out[] = ['med', 'Standart sözleşme Kuruma süresinden sonra bildirilmiş (' . fmt_date($r['scc_notified_at']) . ').'];
+            }
+            if ($dl && (!$r['scc_notified_at'] || $r['scc_notified_at'] > $dl) && ($gap = Kvkk::uncoveredYears($r['scc_signed_at'], $dl))) {
+                $out[] = ['med', 'Tatil takvimi ' . implode(', ', $gap) . ' yılını kapsamıyor; bildirim son günü yalnızca hafta sonları düşülerek hesaplandı.'];
             }
         }
         if ($r['transfer_mechanism'] === 'incidental') {
