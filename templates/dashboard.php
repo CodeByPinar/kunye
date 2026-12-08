@@ -72,7 +72,7 @@ $maxBasis = max(1, ...array_map(static fn ($d) => (int) $d['n'], $byBasis ?: [['
         <?php endforeach; ?>
       </div>
     </div>
-    <p class="muted small">Skor bir iç ölçüdür; Kurum'un bir değerlendirmesi değildir. Envanter tamlığı, metinlerin güncelliği, aktarım güvenceleri, başvuru süreleri ve periyodik imhadan hesaplanır.</p>
+    <p class="muted small">Skor bir iç ölçüdür; Kurum'un bir değerlendirmesi değildir. Envanter tamlığı, metinlerin güncelliği, aktarım güvenceleri, başvuru süreleri, periyodik imha ve güvenlik tedbirlerinden hesaplanır; 72 saatte bildirilmeyen ihlal puan düşürür.</p>
   </section>
 
   <section class="card">

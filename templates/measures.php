@@ -18,10 +18,10 @@ $titles = ['technical' => 'Teknik tedbirler', 'administrative' => 'İdari tedbir
 </div>
 
 <section class="kpis">
-  <div class="kpi"><span class="kpi-label">Karşılanma</span><span class="kpi-value">%<?= (int) $sum['pct'] ?></span><span class="kpi-note">kısmen = yarım puan</span></div>
+  <div class="kpi"><span class="kpi-label">Karşılanma</span><span class="kpi-value">%<?= (int) $sum['pct'] ?></span><span class="kpi-note">kısmen = yarım puan<?= $c['stale'] ? ' · ' . (int) $c['stale'] . ' değerlendirme eskidi' : '' ?></span></div>
   <div class="kpi"><span class="kpi-label">Uygulanıyor</span><span class="kpi-value"><?= (int) $c['implemented'] ?></span><span class="kpi-note"><?= (int) $c['partial'] ?> kısmen</span></div>
   <div class="kpi <?= $c['missing'] ? 'kpi-crit' : '' ?>"><span class="kpi-label">Uygulanmıyor</span><span class="kpi-value"><?= (int) $c['missing'] ?></span></div>
-  <div class="kpi"><span class="kpi-label">Değerlendirilmedi</span><span class="kpi-value"><?= (int) $c['unknown'] ?></span><span class="kpi-note"><?= (int) $c['stale'] ?> tanesinin süresi geçti</span></div>
+  <div class="kpi"><span class="kpi-label">Değerlendirilmedi</span><span class="kpi-value"><?= (int) $c['unknown'] ?></span></div>
 </section>
 
 <?php if (!$sum['special']): ?>

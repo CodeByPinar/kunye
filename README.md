@@ -168,6 +168,69 @@ Son gün, alınma tarihinden 30 gün sonrasıdır. Kimlik doğrulama, sorumlu at
 Dört adım: başvuru ne zaman ve nasıl geldi, başvuran kim, ne istiyor, özet.
 </details>
 
+<details>
+<summary>Çevrim içi başvuru formu</summary>
+<br>
+<img src="docs/screenshots/cevrimici-basvuru.png" alt="Herkese açık başvuru formu: kimlik ve iletişim, talep edilen haklar">
+
+Ayarlardan açılırsa `/basvuru` adresinde yayınlanır. Gelen başvuru "kimlik doğrulanmadı" olarak düşer ve ekibe e-posta gider; başvurana başvuru numarası ve son tarih bildirilir. Kimlik numarası başvuru kapanınca silinir.
+</details>
+
+### Veri ihlalleri
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ihlal-dark.png">
+  <img src="docs/screenshots/ihlal-light.png" alt="Veri ihlali ayrıntısı: Kurul'a bildirim için kalan süre, etkilenen veriler ve bildirim formları">
+</picture>
+
+72 saat ihlalin öğrenildiği andan sayılır. Kalan süre panelde ve ihlal sayfasında görünür; 24, 6 ve 0 saat kala ekibe e-posta gider. Kurul'a bildirim, kişilere bildirim ve kapanış aynı sayfadan kaydedilir.
+
+<details>
+<summary>İhlal listesi</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ihlaller-dark.png">
+  <img src="docs/screenshots/ihlaller-light.png" alt="İhlal listesi: Kurul'a bildirim süresi ve 72 saat içinde bildirim oranı">
+</picture>
+</details>
+
+<details>
+<summary>İhlal kaydet: adım adım form</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ihlal-ekle-dark.png">
+  <img src="docs/screenshots/ihlal-ekle-light.png" alt="İhlal kaydetme formu: ne oldu, veriler, etki ve özet adımları">
+</picture>
+
+Dört adım: ne oldu, hangi veriler ve kimler etkilendi, olası sonuçlar ve alınan önlemler, özet. Bilinmeyen alanlar boş bırakılıp sonra tamamlanır.
+</details>
+
+<details>
+<summary>Kurul bildirim bilgileri</summary>
+<br>
+<img src="docs/screenshots/ihlal-bildirim.png" alt="Kurul'un ihlal bildirim formuna girilecek bilgiler, formdaki sırayla">
+
+Kurul'un bildirim formuna girilecek bilgiler formdaki sırayla tek sayfada. Yazdırılır ya da PDF alınır.
+</details>
+
+### Güvenlik tedbirleri
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tedbirler-dark.png">
+  <img src="docs/screenshots/tedbirler-light.png" alt="Güvenlik tedbirleri: durum, kanıt, son değerlendirme ve dayanan faaliyet sayısı">
+</picture>
+
+Her tedbir için durum ve kanıt. Değerlendirmesi ayarlardaki süreden eski olanlar "yeniden bakılmalı" olarak işaretlenir. Faaliyetlerin dayandığı bir tedbir uygulanmıyorsa satır kırmızı görünür.
+
+<details>
+<summary>Tedbir ayrıntısı</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tedbir-dark.png">
+  <img src="docs/screenshots/tedbir-light.png" alt="Tedbir ayrıntısı: değerlendirme formu, geçmiş ve dayanan faaliyetler">
+</picture>
+</details>
+
 ### Saklama ve imha
 
 <picture>

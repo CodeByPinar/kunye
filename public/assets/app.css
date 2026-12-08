@@ -709,3 +709,5 @@ details.help-box[open] > summary { margin-bottom: .4rem; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 a.card.countdown { color: inherit; text-decoration: none; margin-bottom: 1rem; }
 a.card.countdown:hover { box-shadow: var(--shadow-md, 0 2px 8px rgba(0,0,0,.08)); }
+.public-form fieldset { display: grid; gap: .85rem; padding: 1rem 1.1rem; }
+.public-form legend { font-weight: 650; padding: 0 .3rem; }

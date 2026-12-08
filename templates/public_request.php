@@ -14,7 +14,7 @@ $oldRights = is_array($old['rights'] ?? null) ? $old['rights'] : [];
 
   <?php foreach (take_flashes() as $f): ?><div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?></div><?php endforeach; ?>
 
-  <form method="post" action="/basvuru" class="stack">
+  <form method="post" action="/basvuru" class="stack public-form">
     <?= csrf_field() ?>
     <div class="hp" aria-hidden="true"><label>Web sitesi <input name="website" tabindex="-1" autocomplete="off"></label></div>
 
