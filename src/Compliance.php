@@ -4,17 +4,19 @@ declare(strict_types=1);
 namespace Kunye;
 
 /**
- * KVKK uyum skoru (0–100) ve eksik listesi. Beş bileşenin ağırlıklı ortalaması;
- * süresi geçmiş başvurular ve bildirilmemiş standart sözleşmeler ayrıca puan düşürür.
+ * KVKK uyum skoru (0–100) ve eksik listesi. Altı bileşenin ağırlıklı ortalaması;
+ * süresi geçmiş başvurular, bildirilmemiş standart sözleşmeler ve 72 saatte
+ * Kurul'a bildirilmeyen ihlaller ayrıca puan düşürür.
  */
 final class Compliance
 {
     public const WEIGHTS = [
-        'inventory' => ['label' => 'İşleme envanteri', 'w' => 35],
-        'notices'   => ['label' => 'Aydınlatma ve açık rıza', 'w' => 25],
-        'transfers' => ['label' => 'Aktarımlar ve veri işleyenler', 'w' => 15],
+        'inventory' => ['label' => 'İşleme envanteri', 'w' => 30],
+        'notices'   => ['label' => 'Aydınlatma ve açık rıza', 'w' => 20],
+        'transfers' => ['label' => 'Aktarımlar ve veri işleyenler', 'w' => 10],
         'requests'  => ['label' => 'İlgili kişi başvuruları', 'w' => 15],
         'disposal'  => ['label' => 'Periyodik imha', 'w' => 10],
+        'measures'  => ['label' => 'Güvenlik tedbirleri', 'w' => 15],
     ];
 
     public static function compute(): array
@@ -105,6 +107,42 @@ final class Compliance
             $add('med', 'Periyodik imha ' . $sch['days'] . ' gün içinde yapılmalı ve henüz planlanmadı.', '/disposal');
         }
 
+        // ---------------------------------------------------- Veri ihlalleri
+        $breachLate = 0;
+        foreach (Db::all("SELECT * FROM breaches WHERE status = 'open' ORDER BY detected_at") as $b) {
+            $left = Breaches::hoursLeft($b);
+            if ($left !== null) {
+                if ($left < 0) {
+                    $breachLate++;
+                    $add('crit', "{$b['code']} {$b['title']}: 72 saatlik bildirim süresi " . Breaches::fmtHours($left) . " önce doldu; Kurul'a hâlâ bildirilmedi.", "/breaches/{$b['code']}");
+                } else {
+                    $add('crit', "{$b['code']} {$b['title']}: Kurul'a bildirim için " . Breaches::fmtHours($left) . ' kaldı.', "/breaches/{$b['code']}");
+                }
+            } elseif ($b['subjects_notified_at'] === null) {
+                $add('med', "{$b['code']} {$b['title']}: etkilenen kişilere bildirim kaydedilmedi.", "/breaches/{$b['code']}");
+            }
+        }
+
+        // ---------------------------------------------------- Güvenlik tedbirleri
+        $ms = Measures::summary();
+        $unknown = 0;
+        $stale = 0;
+        foreach ($ms['rows'] as $m) {
+            if ($m['state'] === 'missing' && (int) $m['used'] > 0) {
+                $add('high', "Tedbir uygulanmıyor ama {$m['used']} faaliyet ona dayanıyor: {$m['name']}.", "/measures/{$m['id']}");
+            } elseif ($m['state'] === 'unknown') {
+                $unknown++;
+            } elseif (Measures::stale($m)) {
+                $stale++;
+            }
+        }
+        if ($unknown) {
+            $add('med', "$unknown güvenlik tedbiri değerlendirilmedi: uygulanıp uygulanmadığı ve kanıtı yazılmalı.", '/measures');
+        }
+        if ($stale) {
+            $add('low', "$stale güvenlik tedbirinin son değerlendirmesi " . (int) setting('measure_review_months', '12') . ' aydan eski.', '/measures');
+        }
+
         // ---------------------------------------------------- Ayarlar
         if (setting('org_name') === 'Kurum adı' || trim(setting('org_address')) === '') {
             $add('med', 'Veri sorumlusunun unvanı ve adresi ayarlarda eksik; aydınlatma metinleri onaya sunulamaz.', '/settings');
@@ -116,6 +154,7 @@ final class Compliance
             'transfers' => $rcps ? (int) round(100 * $trOk / count($rcps)) : 100,
             'requests'  => max(0, min(100, $reqPct)),
             'disposal'  => $sch['last'] === null ? 0 : ($sch['overdue'] ? 25 : 100),
+            'measures'  => $ms['pct'],
         ];
         $score = 0;
         foreach (self::WEIGHTS as $k => $w) {
@@ -127,6 +166,9 @@ final class Compliance
         }
         if ($sccLate) {
             $penalties[] = ['label' => "$sccLate standart sözleşme süresinde bildirilmedi", 'points' => min(20, 10 * $sccLate)];
+        }
+        if ($breachLate) {
+            $penalties[] = ['label' => "$breachLate ihlal 72 saat içinde Kurul'a bildirilmedi", 'points' => min(30, 15 * $breachLate)];
         }
         $score = max(0, (int) round($score) - array_sum(array_column($penalties, 'points')));
 
@@ -141,6 +183,8 @@ final class Compliance
             'issues'    => $issues,
             'requests'  => $rs,
             'disposal'  => $sch,
+            'breaches'  => Breaches::stats(),
+            'measures'  => $ms,
             'counts'    => [
                 'active'    => count($acts),
                 'drafts'    => $drafts,

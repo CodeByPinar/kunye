@@ -38,7 +38,7 @@ $tabs = ['open' => 'Açık', 'responded' => 'Yanıtlandı', 'closed' => 'Kapatı
     <?php foreach ($rows as $r): $d = Requests::daysLeft($r); ?>
       <tr class="<?= $d !== null && $d < 0 ? 'row-crit' : '' ?>">
         <td class="code"><a href="/requests/<?= e($r['code']) ?>"><?= e($r['code']) ?></a></td>
-        <td><?= e($r['applicant_name']) ?><div class="muted small"><?= e($r['group_name'] ?? '') ?></div></td>
+        <td><?= e($r['applicant_name']) ?><div class="muted small"><?= e(implode(' · ', array_filter([$r['group_name'] ?? '', $r['channel'] === 'online' ? 'çevrim içi' : '']))) ?></div></td>
         <td class="small"><?= e(implode(', ', array_map(static fn ($k) => Kvkk::RIGHT_LETTERS[$k] ?? $k, set_list($r['rights'])))) ?></td>
         <td class="small nowrap"><?= e(fmt_date($r['received_at'])) ?></td>
         <td class="small nowrap"><?= e(fmt_date($r['due_date'])) ?>

@@ -17,6 +17,10 @@ $groups = [
         '/notices'  => ['Aydınlatma metinleri', 'view', 'review', 'doc'],
         '/requests' => ['Kişi başvuruları', 'view', 'requests', 'inbox'],
     ],
+    'Güvenlik' => [
+        '/breaches' => ['Veri ihlalleri', 'view', 'breaches', 'alert'],
+        '/measures' => ['Güvenlik tedbirleri', 'view', 'measures', 'shield'],
+    ],
     'İmha' => [
         '/disposal' => ['İmha kayıtları', 'view', 'disposal', 'trash'],
         '/policy'   => ['Saklama ve imha politikası', 'view', null, 'print'],
@@ -24,7 +28,7 @@ $groups = [
     'Listeler' => [
         '/reference/categories'  => ['Veri türleri', 'view', null, 'tags'],
         '/reference/subjects'    => ['Kişi grupları', 'view', null, 'users'],
-        '/reference/measures'    => ['Tedbirler', 'view', null, 'lock'],
+        '/reference/measures'    => ['Tedbir listesi', 'view', null, 'lock'],
         '/reference/departments' => ['Birimler', 'view', null, 'folder'],
     ],
     'Yönetim' => [
@@ -41,7 +45,10 @@ if ($me) {
                 (SELECT COUNT(*) FROM requests WHERE status IN ('received','in_progress') AND due_date <= CURDATE() + INTERVAL ? DAY) AS requests,
                 (SELECT COUNT(*) FROM notice_versions WHERE status = 'in_review') AS review,
                 (SELECT COUNT(*) FROM disposal_runs WHERE status = 'planned' AND planned_date < CURDATE()) AS disposal,
-                (SELECT COUNT(*) FROM recipients WHERE is_active = 1 AND transfer_mechanism = 'scc' AND scc_notified_at IS NULL) AS transfers",
+                (SELECT COUNT(*) FROM recipients WHERE is_active = 1 AND transfer_mechanism = 'scc' AND scc_notified_at IS NULL) AS transfers,
+                (SELECT COUNT(*) FROM breaches WHERE status = 'open' AND board_notified_at IS NULL) AS breaches,
+                (SELECT COUNT(*) FROM measures m WHERE m.is_active = 1 AND m.state = 'missing'
+                    AND EXISTS (SELECT 1 FROM activity_measures am JOIN activities a ON a.id = am.activity_id AND a.status = 'active' WHERE am.measure_id = m.id)) AS measures",
         [(int) setting('request_warn_days', '7')]
     );
     $badges = array_map('intval', $b ?? []);

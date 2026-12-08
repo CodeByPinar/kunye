@@ -1,0 +1,10 @@
+[Unit]
+Description=Kunye - her saat basi e-posta bildirimleri
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

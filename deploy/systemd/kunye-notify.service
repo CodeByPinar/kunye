@@ -1,0 +1,9 @@
+[Unit]
+Description=Kunye - e-posta bildirimleri (ihlal uyarilari, gunluk ozet)
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=kunye
+ExecStart=/usr/bin/php /opt/kunye/bin/notify.php

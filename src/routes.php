@@ -41,15 +41,25 @@ $orgFromPost = static function (bool $requireAddress): array {
     }
     $nums = ['disposal_interval_months' => [1, 6, 'Periyodik imha aralığı 1–6 ay olmalı (Yönetmelik m.11).'],
              'review_months'            => [1, 36, 'Gözden geçirme aralığı 1–36 ay olmalı.'],
-             'request_warn_days'        => [0, 30, 'Başvuru uyarı süresi 0–30 gün olmalı.']];
+             'request_warn_days'        => [0, 30, 'Başvuru uyarı süresi 0–30 gün olmalı.'],
+             'measure_review_months'    => [1, 36, 'Tedbirlerin yeniden değerlendirme aralığı 1–36 ay olmalı.']];
     foreach ($nums as $k => [$min, $max, $msg]) {
-        $v = post($k);
+        $v = post($k, $k === 'measure_review_months' ? setting($k, '12') : '');
         if (!ctype_digit($v) || (int) $v < $min || (int) $v > $max) {
             throw new \DomainException($msg);
         }
         $vals[$k] = $v;
     }
     $vals['require_2fa'] = post('require_2fa') === '1' ? '1' : '0';
+    $days = array_values(array_unique(array_filter(array_map('trim', explode(',', post('reminder_days', setting('reminder_days', '14,7,1')))),
+        static fn ($d) => $d !== '')));
+    foreach ($days as $d) {
+        if (!ctype_digit($d) || (int) $d > 90) {
+            throw new \DomainException('Hatırlatma günleri 0–90 arası sayılar olmalı, virgülle ayrılmış (ör. 14,7,1).');
+        }
+    }
+    $vals['reminder_days'] = implode(',', $days);
+    $vals['online_requests'] = post('online_requests', setting('online_requests', '0')) === '1' ? '1' : '0';
     return $vals;
 };
 
@@ -184,7 +194,8 @@ return [
 
     ['GET', '/settings', static function () {
         Auth::require('admin');
-        return View::render('settings', ['title' => 'Ayarlar', 'fields' => ORG_FIELDS]);
+        return View::render('settings', ['title' => 'Ayarlar', 'fields' => ORG_FIELDS, 'transport' => Kunye\Mailer::transport(),
+            'mails' => Db::all('SELECT * FROM mail_log ORDER BY id DESC LIMIT 10')]);
     }],
 
     ['POST', '/settings', static function () use ($orgFromPost) {

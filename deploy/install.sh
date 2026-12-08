@@ -104,6 +104,8 @@ return [
     'secure_cookies' => $([[ $TLS -eq 1 ]] && echo true || echo false),
     'debug' => false,
     'app_url' => '$SCHEME://$DOMAIN',
+    // E-posta: transport smtp | log | off. Ayrıntı: config/config.example.php
+    'mail' => ['transport' => 'off'],
 ];
 PHP
   chown root:"$APP_USER" "$CONF_DIR/config.php"
@@ -144,7 +146,7 @@ if [[ $HAS_SYSTEMD -eq 1 ]]; then
   say "systemd zamanlayıcıları"
   install -m 0644 "$SRC_DIR"/deploy/systemd/*.service "$SRC_DIR"/deploy/systemd/*.timer /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable --now kunye-backup.timer
+  systemctl enable --now kunye-backup.timer kunye-notify.timer
 else
   warn "systemd yok (konteyner?); zamanlayıcılar atlandı."
 fi

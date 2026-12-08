@@ -1,5 +1,6 @@
 <?php
 use Kunye\Auth;
+use Kunye\Breaches;
 use Kunye\Compliance;
 use Kunye\Kvkk;
 use Kunye\Requests;
@@ -15,6 +16,7 @@ $maxBasis = max(1, ...array_map(static fn ($d) => (int) $d['n'], $byBasis ?: [['
   </div>
   <?php if (Auth::can('edit')): ?>
   <div class="actions">
+    <a class="btn" href="/breaches/new">İhlal kaydet</a>
     <a class="btn" href="/requests/new">Başvuru kaydet</a>
     <a class="btn btn-primary" href="/activities/new">Yeni faaliyet</a>
   </div>
@@ -28,6 +30,14 @@ $maxBasis = max(1, ...array_map(static fn ($d) => (int) $d['n'], $byBasis ?: [['
   <a class="btn btn-primary" href="/setup">Başla →</a>
 </section>
 <?php endif; ?>
+
+<?php if ($c['breaches']['pending_n']): foreach (Breaches::list('open') as $b): $left = Breaches::hoursLeft($b); if ($left === null) { continue; } ?>
+<a class="card countdown <?= $left < 0 ? 'cd-late' : ($left <= 6 ? 'cd-crit' : 'cd-warn') ?>" href="/breaches/<?= e($b['code']) ?>">
+  <span class="cd-num"><?= e(Breaches::fmtHours($left)) ?><?= $left < 0 ? ' gecikti' : '' ?></span>
+  <div><b><?= e($b['code']) ?> <?= e($b['title']) ?></b>
+    <div class="small"><?= $left < 0 ? "72 saatlik süre doldu; Kurul'a hâlâ bildirilmedi." : "Kurul'a bildirim için kalan süre. Son an " . e(fmt_date(Breaches::deadline($b), true)) . '.' ?></div></div>
+</a>
+<?php endforeach; endif; ?>
 
 <section class="kpis five">
   <a class="kpi" href="/activities?status=active"><span class="kpi-label">Yürürlükteki faaliyet</span><span class="kpi-value"><?= (int) $c['counts']['active'] ?></span>

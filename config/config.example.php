@@ -24,4 +24,22 @@ return [
 
     // Hata ayrıntılarını ekrana bas. Üretimde false.
     'debug' => false,
+
+    // E-postalardaki bağlantılar için uygulamanın adresi.
+    'app_url' => 'https://kunye.kurum.local',
+
+    // E-posta: veri ihlali uyarıları (72 saat), çevrim içi başvuru bildirimi,
+    // başvuru sahibine alındı bilgisi ve günlük hatırlatma özeti.
+    // transport: smtp | log (yalnızca sunucu günlüğüne yazar) | off
+    'mail' => [
+        'transport'  => 'off',
+        'host'       => 'smtp.kurum.local',
+        'port'       => 587,
+        'encryption' => 'starttls',      // starttls | tls (465) | none
+        'username'   => '',
+        'password'   => '',
+        'from'       => 'kunye@kurum.local',
+        'from_name'  => 'Künye',
+        'verify_peer'=> true,
+    ],
 ];

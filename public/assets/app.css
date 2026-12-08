@@ -704,3 +704,8 @@ dd.codes a + a { margin-top: .15rem; }
 .start-steps li { padding-left: .2rem; }
 details.help-box[open] > summary { margin-bottom: .4rem; }
 .step fieldset > .choice-cards, .step fieldset > .checks, .step fieldset > p { flex: 1 1 100%; }
+
+/* Çevrim içi başvuru: botlar için tuzak alan */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+a.card.countdown { color: inherit; text-decoration: none; margin-bottom: 1rem; }
+a.card.countdown:hover { box-shadow: var(--shadow-md, 0 2px 8px rgba(0,0,0,.08)); }

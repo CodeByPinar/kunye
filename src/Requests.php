@@ -34,7 +34,7 @@ final class Requests
         $r = Db::one(
             'SELECT r.*, u.name AS handler_name, g.name AS group_name, c.name AS creator_name
                FROM requests r LEFT JOIN users u ON u.id = r.handler_user_id LEFT JOIN subject_groups g ON g.id = r.subject_group_id
-               JOIN users c ON c.id = r.created_by WHERE r.code = ?',
+               LEFT JOIN users c ON c.id = r.created_by WHERE r.code = ?',
             [$code]
         );
         if ($r) {
@@ -78,6 +78,74 @@ final class Requests
             Audit::log('request.create', 'request', $code, ['channel' => $channel, 'rights' => $rights]);
             return $code;
         });
+    }
+
+    /** Çevrim içi formda saatte ve günde aynı adresten kabul edilen en fazla başvuru. */
+    public const ONLINE_PER_HOUR = 3;
+    public const ONLINE_PER_DAY = 10;
+
+    /** T.C. kimlik numarası denetimi (11 hane, ilk hane 0 değil, iki kontrol hanesi). */
+    public static function validTckn(string $n): bool
+    {
+        if (!preg_match('/^[1-9]\d{10}$/', $n)) {
+            return false;
+        }
+        $d = array_map('intval', str_split($n));
+        $odd = $d[0] + $d[2] + $d[4] + $d[6] + $d[8];
+        $even = $d[1] + $d[3] + $d[5] + $d[7];
+        return (($odd * 7 - $even) % 10 + 10) % 10 === $d[9] && array_sum(array_slice($d, 0, 10)) % 10 === $d[10];
+    }
+
+    /**
+     * Herkese açık formdan gelen başvuru (Veri Sorumlusuna Başvuru Usul ve Esasları
+     * Hakkında Tebliğ m.5: ad soyad, T.C. kimlik numarası ya da yabancılar için uyruk
+     * ve pasaport numarası, tebligat adresi, varsa e-posta ve telefon, talep konusu).
+     */
+    public static function createOnline(array $in, string $ip): string
+    {
+        if (setting('online_requests', '0') !== '1') {
+            throw new HttpError(404, 'Çevrim içi başvuru kapalı.');
+        }
+        if ((int) Db::value('SELECT COUNT(*) FROM requests WHERE submit_ip = ? AND created_at > NOW() - INTERVAL 1 HOUR', [$ip]) >= self::ONLINE_PER_HOUR
+            || (int) Db::value('SELECT COUNT(*) FROM requests WHERE submit_ip = ? AND created_at > NOW() - INTERVAL 1 DAY', [$ip]) >= self::ONLINE_PER_DAY) {
+            throw new \DomainException('Bu bağlantıdan çok sayıda başvuru yapıldı. Lütfen daha sonra yeniden deneyin ya da yazılı başvurun.');
+        }
+        $name = str_or_null($in['applicant_name'] ?? '', 160) ?? throw new \DomainException('Adınızı ve soyadınızı yazın.');
+        $idNo = preg_replace('/\s+/', '', (string) ($in['applicant_id_no'] ?? ''));
+        $foreign = !empty($in['foreign']);
+        if ($foreign ? !preg_match('/^[A-Za-z0-9]{5,20}$/', $idNo) : !self::validTckn($idNo)) {
+            throw new \DomainException($foreign ? 'Pasaport numaranızı yazın.' : 'T.C. kimlik numaranızı kontrol edin.');
+        }
+        $nationality = $foreign ? (str_or_null($in['nationality'] ?? '', 60) ?? throw new \DomainException('Uyruğunuzu yazın.')) : null;
+        $address = str_or_null($in['applicant_contact'] ?? '', 200) ?? throw new \DomainException('Tebligat adresinizi yazın.');
+        $email = mb_strtolower(trim((string) ($in['applicant_email'] ?? '')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) {
+            throw new \DomainException('Geçerli bir e-posta adresi yazın; başvurunuzun alındığı bu adrese bildirilir.');
+        }
+        $phone = str_or_null(preg_replace('/[^0-9+ ]/', '', (string) ($in['applicant_phone'] ?? '')), 40);
+        $desc = str_or_null($in['description'] ?? '', 5000) ?? throw new \DomainException('Talebinizi yazın.');
+        $rights = self::rights($in);
+        if (empty($in['confirm'])) {
+            throw new \DomainException('Bilgilerin doğru olduğunu onaylayın.');
+        }
+        return Db::tx(static function () use ($name, $idNo, $nationality, $address, $email, $phone, $desc, $rights, $ip, $foreign): string {
+            $code = Seq::next('BSV', 4);
+            if ($nationality !== null) {
+                $desc = 'Uyruk: ' . $nationality . "\n\n" . $desc;
+            }
+            $id = Db::insert("INSERT INTO requests (code, received_at, channel, applicant_name, applicant_contact, applicant_id_no, applicant_email, applicant_phone,
+                                     rights, description, submit_ip) VALUES (?, NOW(), 'online', ?, ?, ?, ?, ?, ?, ?, ?)",
+                [$code, $name, $address, $foreign ? mb_strtoupper($idNo) : $idNo, $email, $phone, $rights, $desc, $ip]);
+            self::event($id, 'received', 'Çevrim içi başvuru formundan geldi. Kimlik doğrulanmadı.');
+            Audit::log('request.online', 'request', $code, ['rights' => $rights]);
+            return $code;
+        });
+    }
+
+    /** Kimlik numarasının yalnızca son dört hanesi. */
+    public static function maskedId(?string $n): string
+    {
+        return $n === null || $n === '' ? '—' : str_repeat('•', max(0, mb_strlen($n) - 4)) . mb_substr($n, -4);
     }
 
     public static function event(int $requestId, string $kind, ?string $note): void
@@ -145,8 +213,8 @@ final class Requests
     public static function close(array $r): void
     {
         Db::tx(static function () use ($r): void {
-            Db::exec("UPDATE requests SET status = 'closed' WHERE id = ?", [$r['id']]);
-            self::event((int) $r['id'], 'closed', null);
+            Db::exec("UPDATE requests SET status = 'closed', applicant_id_no = NULL WHERE id = ?", [$r['id']]);
+            self::event((int) $r['id'], 'closed', $r['applicant_id_no'] ? 'Kimlik numarası silindi.' : null);
             Audit::log('request.close', 'request', $r['code']);
         });
     }

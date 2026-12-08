@@ -14,12 +14,15 @@ require __DIR__ . '/../src/bootstrap.php';
 
 use Kunye\Activities;
 use Kunye\Auth;
+use Kunye\Breaches;
 use Kunye\Compliance;
 use Kunye\Csv;
 use Kunye\Db;
 use Kunye\Disposal;
 use Kunye\Kvkk;
+use Kunye\Measures;
 use Kunye\Notices;
+use Kunye\Notify;
 use Kunye\Registers;
 use Kunye\Requests;
 use Kunye\Seq;
@@ -109,8 +112,8 @@ $full = static fn (array $over = []): array => $over + [
 echo "\nŞema ve başvuru listeleri\n";
 test('25 veri kategorisi, 12\'si özel nitelikli', fn () => ok((int) Db::value('SELECT COUNT(*) FROM data_categories') === 25
     && (int) Db::value('SELECT COUNT(*) FROM data_categories WHERE special = 1') === 12));
-test('12 ilgili kişi grubu, 25 tedbir (5 özel)', fn () => ok((int) Db::value('SELECT COUNT(*) FROM subject_groups') === 12
-    && (int) Db::value('SELECT COUNT(*) FROM measures') === 25 && (int) Db::value('SELECT COUNT(*) FROM measures WHERE special = 1') === 5));
+test('12 ilgili kişi grubu, 31 tedbir (5 özel)', fn () => ok((int) Db::value('SELECT COUNT(*) FROM subject_groups') === 12
+    && (int) Db::value('SELECT COUNT(*) FROM measures') === 31 && (int) Db::value('SELECT COUNT(*) FROM measures WHERE special = 1') === 5));
 test('migration tekrar çalıştırılabilir', function () {
     exec(PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/../bin/migrate.php'), $out, $code);
     ok($code === 0 && str_contains(implode("\n", $out), 'güncel'));
@@ -353,12 +356,167 @@ test('başvuru üzerine imha başvuru zaman çizelgesine işlenir', function () 
     ok(Disposal::get($d)['request_code'] === $b && (int) Db::value("SELECT COUNT(*) FROM request_events WHERE request_id = ? AND kind = 'disposal'", [Requests::get($b)['id']]) === 1);
 });
 
+echo "\nVeri ihlalleri\n";
+$hAgo = static fn (int $h): string => date('Y-m-d H:i', time() - $h * 3600);
+$ihl = static fn (array $over = []): string => Breaches::create($over + ['title' => 'Dizüstü bilgisayar çalındı', 'kind' => 'lost',
+    'detected_at' => $hAgo(1), 'description' => 'Araçtan çalındı.', 'activities' => [(int) Activities::get($a1)['id']]]);
+test('gelecekte öğrenilmiş ihlal kaydedilmez (tetikleyici)', fn () => throws(fn () => Db::exec(
+    "INSERT INTO breaches (code, title, kind, detected_at, description, created_by) VALUES ('IHL-T-1', 'x', 'other', NOW() + INTERVAL 1 DAY, 'x', ?)", [$editor['id']])));
+test('ihlal öğrenilmeden önce başlamış olmalı', fn () => throws(fn () => $ihl(['started_at' => date('Y-m-d H:i', time() + 3600)]), 'başlamış'));
+$late = $ihl(['detected_at' => $hAgo(80)]);
+test('ihlal kodu IHL-YIL-NNNN, son an öğrenilmeden 72 saat sonra', function () use ($late) {
+    $b = Breaches::get($late);
+    ok((bool) preg_match('/^IHL-\d{4}-\d{4}$/', $late) && $b['deadline_at'] === Breaches::deadline($b) && Breaches::hoursLeft($b) < 0);
+});
+test('faaliyet seçilince veri türleri ve kişi grupları faaliyetten gelir', function () use ($late, $cat) {
+    $b = Breaches::get($late);
+    ok(in_array((int) $cat['Özlük'], array_map('intval', array_column($b['categories'], 'id')), true) && count($b['subjects']) === 1);
+});
+test('öğrenilme zamanı ve kod değiştirilemez (tetikleyici)', function () use ($late) {
+    throws(fn () => Db::exec('UPDATE breaches SET detected_at = NOW() WHERE code = ?', [$late]));
+    throws(fn () => Db::exec("UPDATE breaches SET code = 'IHL-1999-0001' WHERE code = ?", [$late]));
+});
+test('ihlal kaydı silinemez', fn () => throws(fn () => Db::exec('DELETE FROM breaches WHERE code = ?', [$late])));
+test('Kurul bildirimi olmadan kapatılamaz', fn () => throws(fn () => Breaches::close(Breaches::get($late),
+    ['ended_at' => $hAgo(2), 'root_cause' => 'x', 'lessons' => 'y', 'subjects_skip_reason' => 'z']), 'Kurul'));
+test('72 saat aşıldıysa gecikme gerekçesi zorunlu', function () use ($late, $hAgo) {
+    throws(fn () => Breaches::notifyBoard(Breaches::get($late), ['board_notified_at' => $hAgo(2)]), 'gerekçe');
+    throws(fn () => Db::exec('UPDATE breaches SET board_notified_at = NOW() WHERE code = ?', [$late]));
+});
+test('Kurul bildirim zamanı gelecekte olamaz (tetikleyici)', fn () => throws(fn () => Db::exec(
+    "UPDATE breaches SET board_notified_at = NOW() + INTERVAL 2 DAY, late_reason = 'x' WHERE code = ?", [$late])));
+Breaches::notifyBoard(Breaches::get($late), ['board_notified_at' => $hAgo(2), 'late_reason' => 'Olayın kişisel veri içerdiği geç anlaşıldı.', 'board_ref' => 'VİB-1']);
+test('geç bildirim saati ve gerekçesi kaydedilir', fn () => ok(Breaches::hoursToNotify(Breaches::get($late)) === 78 && Breaches::get($late)['late_reason'] !== null));
+test('Kurul bildirim zamanı sonradan değiştirilemez', fn () => throws(fn () => Db::exec(
+    'UPDATE breaches SET board_notified_at = NOW() - INTERVAL 1 HOUR WHERE code = ?', [$late])));
+test('kişilere bildirim ya da gerekçe olmadan kapatılamaz', fn () => throws(fn () => Breaches::close(Breaches::get($late),
+    ['ended_at' => $hAgo(2), 'root_cause' => 'x', 'lessons' => 'y'])));
+test('kök neden ve alınan ders olmadan kapatılamaz', fn () => throws(fn () => Breaches::close(Breaches::get($late),
+    ['ended_at' => $hAgo(2), 'subjects_skip_reason' => 'Cihaz şifreliydi; veriye erişilemez.'])));
+Breaches::close(Breaches::get($late), ['ended_at' => $hAgo(70), 'root_cause' => 'Disk şifreleme yoktu.', 'lessons' => 'Tüm cihazlarda disk şifreleme açıldı.',
+    'subjects_skip_reason' => 'Cihaz bulunup incelendi; verilere erişilmediği görüldü.']);
+test('kapatılan ihlal değiştirilemez ve yeniden açılamaz', function () use ($late) {
+    throws(fn () => Db::exec("UPDATE breaches SET title = 'x' WHERE code = ?", [$late]));
+    throws(fn () => Db::exec("UPDATE breaches SET status = 'open' WHERE code = ?", [$late]));
+    throws(fn () => Breaches::note(Breaches::get($late), 'not', null), 'Kapatılmış');
+});
+test('kapatılan ihlale kategori eklenemez, zaman çizelgesi silinemez', function () use ($late, $cat) {
+    throws(fn () => Db::exec('INSERT INTO breach_categories (breach_id, category_id) VALUES (?, ?)', [Breaches::get($late)['id'], $cat['Finans']]));
+    throws(fn () => Db::exec('DELETE FROM breach_events WHERE breach_id = ?', [Breaches::get($late)['id']]));
+});
+$fresh = $ihl();
+test('ihlal kaydı açılınca ekibe e-posta kaydı düşer (gönderim kapalı)', fn () => ok((int) Db::value(
+    "SELECT COUNT(*) FROM mail_log WHERE kind = 'breach' AND ref = ? AND status = 'skipped'", [$fresh]) >= 1));
+test('süre uyarısı her eşik için bir kez gider (24 → 6 → 0)', function () use ($fresh) {
+    $base = time();
+    ok(Notify::breachAlerts($base) === 0, 'erken uyarı gitti');
+    $n24 = (int) Db::value("SELECT COUNT(*) FROM mail_log WHERE kind = 'breach_due' AND ref = ?", ["$fresh:24"]);
+    Notify::breachAlerts($base + 50 * 3600);
+    Notify::breachAlerts($base + 50 * 3600);
+    $after = (int) Db::value("SELECT COUNT(*) FROM mail_log WHERE kind = 'breach_due' AND ref = ?", ["$fresh:24"]);
+    Notify::breachAlerts($base + 80 * 3600);
+    ok($n24 === 0 && $after === count(Notify::team()) && (int) Db::value("SELECT COUNT(*) FROM mail_log WHERE ref = ?", ["$fresh:0"]) === count(Notify::team()));
+});
+test('ihlal sayaçları', fn () => ok(Breaches::stats()['pending_n'] === 1 && Breaches::stats()['open_n'] === 1));
+
+echo "\nGüvenlik tedbirleri\n";
+test('tedbir değerlendirilmeden "değerlendirilmedi" görünür', fn () => ok(Measures::get($plainMeasure)['state'] === 'unknown'));
+test('uygulanan tedbir için kanıt zorunlu', fn () => throws(fn () => Measures::assess($plainMeasure, ['state' => 'implemented']), 'kanıt'));
+test('kapsam dışı için gerekçe zorunlu', fn () => throws(fn () => Measures::assess($plainMeasure, ['state' => 'na']), 'kapsam'));
+test('kanıtsız uygulanıyor kaydı veritabanında da reddedilir', fn () => throws(fn () => Db::exec(
+    "INSERT INTO measure_reviews (measure_id, state, evidence, checked_on, user_id) VALUES (?, 'implemented', NULL, CURDATE(), ?)", [$plainMeasure, $editor['id']])));
+test('değerlendirme tarihi gelecekte olamaz', fn () => throws(fn () => Measures::assess($plainMeasure,
+    ['state' => 'implemented', 'evidence' => 'x', 'checked_on' => date('Y-m-d', strtotime('+3 days'))])));
+Measures::assess($plainMeasure, ['state' => 'implemented', 'evidence' => 'Güvenlik duvarı kural listesi', 'checked_on' => date('Y-m-d', strtotime('-2 years'))]);
+test('değerlendirme geçmişe eklenir, eskiyen değerlendirme işaretlenir', function () use ($plainMeasure) {
+    $m = Measures::get($plainMeasure);
+    ok($m['state'] === 'implemented' && count($m['history']) === 1 && Measures::stale($m));
+});
+test('değerlendirme geçmişi değiştirilemez ve silinemez', function () use ($plainMeasure) {
+    throws(fn () => Db::exec("UPDATE measure_reviews SET state = 'missing' WHERE measure_id = ?", [$plainMeasure]));
+    throws(fn () => Db::exec('DELETE FROM measure_reviews WHERE measure_id = ?', [$plainMeasure]));
+});
+test('karşılanma oranı: kısmen yarım puan, kapsam dışı sayılmaz', function () {
+    $s = Measures::summary();
+    $n = count(array_filter($s['rows'], static fn ($m) => $m['state'] !== 'na'));
+    ok($s['pct'] === (int) round(100 / $n) && !$s['special']);
+});
+
+echo "\nÇevrim içi başvuru\n";
+test('T.C. kimlik numarası denetimi', fn () => ok(Requests::validTckn('10000000146') && !Requests::validTckn('10000000145')
+    && !Requests::validTckn('01234567890') && !Requests::validTckn('1000000014')));
+$online = static fn (array $over = [], string $ip = '192.0.2.1'): string => Requests::createOnline($over + ['applicant_name' => 'Ece Tan',
+    'applicant_id_no' => '10000000146', 'applicant_contact' => 'Moda Cad. 1 Kadıköy', 'applicant_email' => 'ece@example.test',
+    'rights' => ['learn'], 'description' => 'Verilerimi öğrenmek istiyorum.', 'confirm' => '1'], $ip);
+Auth::actAs(null);
+test('çevrim içi başvuru kapalıyken alınmaz', fn () => throws(fn () => $online(), 'kapalı'));
+Db::exec("REPLACE INTO settings (k, v) VALUES ('online_requests', '1')");
+settings_reset();
+test('geçersiz kimlik numarası, eksik e-posta ve onaysız başvuru reddedilir', function () use ($online) {
+    throws(fn () => $online(['applicant_id_no' => '12345678901']), 'kimlik');
+    throws(fn () => $online(['applicant_email' => 'yok']), 'e-posta');
+    throws(fn () => $online(['confirm' => '']), 'onaylayın');
+    throws(fn () => $online(['foreign' => '1', 'applicant_id_no' => 'U1234567']), 'Uyruğ');
+});
+$o1 = $online();
+test('başvuru çevrim içi kanalla, oluşturan olmadan, kimlik doğrulanmamış kaydedilir', function () use ($o1) {
+    $r = Requests::get($o1);
+    ok($r['channel'] === 'online' && $r['created_by'] === null && !(int) $r['identity_verified'] && $r['applicant_id_no'] === '10000000146'
+        && $r['submit_ip'] === '192.0.2.1' && $r['creator_name'] === null);
+});
+test('yabancı başvurucu: pasaport ve uyruk', function () use ($online) {
+    $r = Requests::get($online(['foreign' => '1', 'applicant_id_no' => 'u 1234567', 'nationality' => 'Almanya'], '192.0.2.2'));
+    ok($r['applicant_id_no'] === 'U1234567' && str_starts_with($r['description'], 'Uyruk: Almanya'));
+});
+test('aynı bağlantıdan saatte en fazla 3 başvuru', function () use ($online) {
+    $online();
+    $online();
+    throws(fn () => $online(), 'çok sayıda');
+    ok($online([], '192.0.2.3') !== '');
+});
+Notify::onlineRequest($o1);
+test('ekibe ve başvurucuya alındı e-postası kaydı düşer', fn () => ok((int) Db::value("SELECT COUNT(*) FROM mail_log WHERE kind = 'request' AND ref = ?", [$o1]) === count(Notify::team())
+    && (int) Db::value("SELECT COUNT(*) FROM mail_log WHERE kind = 'receipt' AND recipient = 'ece@example.test'") === 1));
+Auth::actAs($editor);
+test('kimlik numarası maskelenir', fn () => ok(Requests::maskedId('10000000146') === '•••••••0146' && Requests::maskedId(null) === '—'));
+Requests::verifyIdentity(Requests::get($o1), 'Kayıtlı e-postadan doğrulama kodu');
+Requests::respond(Requests::get($o1), ['outcome' => 'accepted', 'response' => 'Bilgi verildi.']);
+Requests::close(Requests::get($o1));
+test('başvuru kapanınca kimlik numarası silinir', fn () => ok(Requests::get($o1)['applicant_id_no'] === null && (bool) Db::value(
+    "SELECT 1 FROM request_events WHERE request_id = ? AND note LIKE 'Kimlik numarası silindi%'", [Requests::get($o1)['id']])));
+test('kapalı başvuruda kimlik numarası tutulamaz (CHECK)', fn () => throws(fn () => Db::exec(
+    "INSERT INTO requests (code, received_at, channel, applicant_name, applicant_contact, applicant_id_no, rights, description, status, created_by)
+     VALUES ('BSV-T-1', NOW(), 'kep', 'x', 'x', '10000000146', 'info', 'x', 'closed', ?)", [$editor['id']])));
+
+echo "\nHatırlatmalar\n";
+test("günlük özet: Kurul'a bildirilmemiş ihlal ekibin her üyesine", function () use ($editor, $admin, $fresh) {
+    $all = Notify::digestLines();
+    foreach ([$editor, $admin] as $u) {
+        ok((bool) array_filter($all[(int) $u['id']] ?? [], static fn ($l) => str_contains($l, $fresh)), $u['email'] . ' özette ihlali görmüyor');
+    }
+});
+test('özet kişi başına günde bir kez', function () {
+    $first = Notify::reminders();
+    $second = Notify::reminders();
+    ok($first['skipped'] >= 1 && array_sum($second) === 0);
+});
+
 echo "\nUyum skoru\n";
 $c = Compliance::compute();
-test('skor 0–100 ve bileşenler hesaplanır', fn () => ok($c['score'] >= 0 && $c['score'] <= 100 && count($c['parts']) === 5));
+test('skor 0–100 ve bileşenler hesaplanır', fn () => ok($c['score'] >= 0 && $c['score'] <= 100 && count($c['parts']) === 6));
 test('bildirilmemiş standart sözleşme kritik eksik ve puan düşürür', fn () => ok(
     (bool) array_filter($c['issues'], static fn ($i) => $i['sev'] === 'crit' && str_contains($i['msg'], 'bildirilmemiş'))
     && (bool) array_filter($c['penalties'], static fn ($p) => str_contains($p['label'], 'standart sözleşme'))));
+test('72 saati geçen bildirilmemiş ihlal kritik eksik ve puan düşürür', function () use ($ihl, $hAgo) {
+    $code = $ihl(['detected_at' => $hAgo(100)]);
+    $c = Compliance::compute();
+    ok((bool) array_filter($c['issues'], static fn ($i) => $i['sev'] === 'crit' && str_contains($i['msg'], $code))
+        && (bool) array_filter($c['penalties'], static fn ($p) => str_contains($p['label'], 'ihlal')));
+});
+test('faaliyetin dayandığı tedbir uygulanmıyorsa yüksek önemli eksik', function () use ($plainMeasure) {
+    Measures::assess($plainMeasure, ['state' => 'missing']);
+    ok((bool) array_filter(Compliance::compute()['issues'], static fn ($i) => $i['sev'] === 'high' && str_contains($i['msg'], 'Tedbir uygulanmıyor')));
+});
 test('eksikler önem sırasına göre dizilir', function () use ($c) {
     $order = ['crit' => 0, 'high' => 1, 'med' => 2, 'low' => 3];
     $seq = array_map(static fn ($i) => $order[$i['sev']], $c['issues']);
@@ -402,7 +560,9 @@ $pages = ['/', '/activities', '/activities?status=all', "/activities/$a1", "/act
     '/systems', "/systems/$sysCode", '/systems/new', '/recipients', "/recipients/$usCode", "/recipients/$usCode/edit", '/recipients/new',
     '/reference/categories', '/reference/measures', '/notices', "/notices/$n1", "/notices/$n1/edit", "/notices/$n1/v2", "/notices/$rz", '/notices/new',
     '/requests', '/requests?status=all', "/requests/$b1", "/requests/$b1/letter", '/requests/new',
-    '/disposal', "/disposal/$d1", "/disposal/$d1/print", '/disposal/new', '/policy', '/users', '/settings', '/setup', '/notices/new?kind=consent', '/audit', '/me/security', "/p/$n1"];
+    '/disposal', "/disposal/$d1", "/disposal/$d1/print", '/disposal/new', '/policy',
+    '/breaches', '/breaches?show=all', '/breaches/new', "/breaches/$late", "/breaches/$late/form", "/breaches/$fresh", "/breaches/$fresh/edit",
+    '/measures', "/measures/$plainMeasure", "/requests/$o1", '/basvuru', '/users', '/settings', '/setup', '/notices/new?kind=consent', '/audit', '/me/security', "/p/$n1"];
 foreach ($pages as $p) {
     test("GET $p", function () use ($get, $p) {
         [$path, $q] = array_pad(explode('?', $p, 2), 2, '');
@@ -431,6 +591,11 @@ test('kurulum sihirbazı mevcut birimleri ve kurum bilgisini doldurur', function
     $dept = (string) Db::value('SELECT name FROM departments WHERE is_active = 1 ORDER BY name LIMIT 1');
     ok($dept !== '' && str_contains($html, e($dept)) && str_contains($html, 'name="org_address"'));
 });
+test('başvuru alındı sayfası numarayı gösterir', function () use ($get, $o1) {
+    $_SESSION['basvuru_code'] = $o1;
+    ok(str_contains($get('/basvuru/alindi'), $o1));
+});
+test('ihlal formu adım adım', fn () => ok(str_contains($get('/breaches/new'), 'data-stepper')));
 test('yayımlanmamış metnin herkese açık sayfası 404', fn () => throws(fn () => $get("/p/$rz"), 'yayında değil'));
 Auth::actAs($mk('viewer@test.local', 'viewer'));
 test('izleyici yönetim sayfalarını açamaz', fn () => throws(fn () => $get('/users')));

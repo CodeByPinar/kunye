@@ -26,6 +26,8 @@ $evLabels = ['received' => 'Alındı', 'identity' => 'Kimlik', 'assign' => 'Atam
         <dt>Haklar</dt><dd><?php foreach (set_list($r['rights']) as $k): ?><div><b><?= e(Kvkk::RIGHT_LETTERS[$k]) ?>)</b> <?= e(Kvkk::RIGHTS[$k]) ?></div><?php endforeach; ?></dd>
         <dt>Özet</dt><dd class="pre"><?= e($r['description']) ?></dd>
         <dt>Yanıt adresi</dt><dd><?= e($r['applicant_contact']) ?></dd>
+        <?php if ($r['applicant_email'] || $r['applicant_phone']): ?><dt>E-posta / telefon</dt><dd><?= e(implode(' · ', array_filter([$r['applicant_email'], $r['applicant_phone']]))) ?></dd><?php endif; ?>
+        <?php if ($r['applicant_id_no'] !== null): ?><dt>Kimlik no</dt><dd><?= e(Auth::can('edit') ? $r['applicant_id_no'] : Kunye\Requests::maskedId($r['applicant_id_no'])) ?> <span class="muted small">· başvuru kapanınca silinir</span></dd><?php endif; ?>
         <dt>Sorumlu</dt><dd><?= e($r['handler_name'] ?? '—') ?></dd>
         <dt>Kimlik doğrulama</dt><dd><?= (int) $r['identity_verified'] ? e($r['identity_method']) : '—' ?></dd>
       </dl>

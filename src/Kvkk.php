@@ -145,6 +145,7 @@ final class Kvkk
         'kep'              => 'Kayıtlı elektronik posta (KEP)',
         'registered_email' => 'Sistemde kayıtlı e-posta adresi',
         'form'             => 'Güvenli elektronik imza / mobil imza ile form',
+        'online'           => 'Çevrim içi başvuru formu',
         'other'            => 'Diğer',
     ];
 
@@ -164,6 +165,28 @@ final class Kvkk
         'planned'   => 'Planlandı',
         'completed' => 'Tamamlandı',
         'cancelled' => 'İptal',
+    ];
+
+    public const BREACH_KINDS = [
+        'cyber'        => 'Siber saldırı (fidye yazılımı, sızma)',
+        'unauthorized' => 'Yetkisiz erişim (çalışan dahil)',
+        'lost'         => 'Cihaz ya da belge kaybı, çalınma',
+        'misdelivery'  => 'Yanlış kişiye gönderim, yanlışlıkla ifşa',
+        'disposal'     => 'Uygunsuz imha',
+        'other'        => 'Diğer',
+    ];
+
+    public const BREACH_STATUSES = [
+        'open'   => 'Açık',
+        'closed' => 'Kapatıldı',
+    ];
+
+    public const MEASURE_STATES = [
+        'unknown'     => 'Değerlendirilmedi',
+        'implemented' => 'Uygulanıyor',
+        'partial'     => 'Kısmen',
+        'missing'     => 'Uygulanmıyor',
+        'na'          => 'Kapsam dışı',
     ];
 
     public const SEVERITIES = [

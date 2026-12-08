@@ -15,8 +15,10 @@ require __DIR__ . '/../src/bootstrap.php';
 
 use Kunye\Activities;
 use Kunye\Auth;
+use Kunye\Breaches;
 use Kunye\Db;
 use Kunye\Disposal;
+use Kunye\Measures;
 use Kunye\Notices;
 use Kunye\Registers;
 use Kunye\Requests;
@@ -301,6 +303,67 @@ Disposal::complete(Disposal::get($d2), ['performed_at' => date('Y-m-d', strtotim
 $sch = Disposal::schedule();
 Disposal::create(['kind' => 'periodic', 'planned_date' => $sch['due'], 'period_start' => date('Y-m-d', strtotime('-152 days')),
     'period_end' => date('Y-m-d', strtotime(($sch['due'] ?? 'now') . ' -1 day')), 'note' => '2026 ikinci dönem periyodik imha.']);
+
+// ---------------------------------------------------------------- Güvenlik tedbirleri
+// Çoğu uygulanıyor; biri uygulanmıyor ama faaliyetler ona dayanıyor (ayrılanların yetkileri, 250),
+// biri kısmen, biri 14 ay önce değerlendirilmiş (yeniden bakılmalı), kalanlar değerlendirilmedi.
+$as('editor2');
+$ago = static fn (int $days): string => date('Y-m-d', strtotime("-$days days"));
+foreach ([
+    10  => ['implemented', 'Ağ geçidinde IPS açık; uygulamalar yılda bir güvenlik testinden geçiyor (rapor BT-2026-04).', 40],
+    20  => ['implemented', 'Merkez ve depolarda yönetilen güvenlik duvarı; kural listesi BT klasöründe.', 40],
+    30  => ['implemented', 'Tüm sistemler AD hesaplarıyla; rol bazlı yetki matrisi İK-BT ortak dosyasında.', 60],
+    40  => ['partial', 'ERP ve İK yazılımında erişim kayıtları tutuluyor; CRM\'de henüz yok.', 60],
+    50  => ['implemented', 'Veritabanları ve yedekler AES-256 ile şifreli; dış aktarımlar TLS 1.2+.', 60],
+    60  => ['implemented', 'Gece yedekleri ayrı lokasyonda; üç ayda bir geri dönüş denemesi yapılıyor.', 425],
+    250 => ['missing', null, 30],
+    100 => ['implemented', 'E-posta, VPN ve bulut yönetim panellerinde zorunlu.', 30],
+    200 => ['implemented', 'Kişisel Veri Güvenliği Politikası v2, yönetim kurulu onayı 12.03.2026.', 90],
+    210 => ['implemented', 'Yıllık eğitim; 2026 katılım listesi İK\'da (142/150 çalışan).', 90],
+    220 => ['implemented', 'İşe girişte imzalatılıyor; özlük dosyasında.', 90],
+    280 => ['partial', 'Aday başvuru formundan gereksiz alanlar çıkarıldı; müşteri formları gözden geçiriliyor.', 20],
+] as $key => [$state, $evidence, $daysAgo]) {
+    Measures::assess($msr[$key], ['state' => $state, 'evidence' => $evidence ?? '', 'checked_on' => $ago($daysAgo), 'owner_user_id' => $users['editor2']['id']]);
+}
+
+// ---------------------------------------------------------------- Veri ihlalleri
+// Kapatılmış bir ihlal (40 saatte bildirildi) ve 20 saat önce öğrenilmiş, henüz bildirilmemiş bir ihlal.
+$as('editor');
+$at = static fn (int $hoursAgo): string => date('Y-m-d H:i:s', time() - $hoursAgo * 3600);
+$detected = 24 * 54;
+$b1 = Breaches::create([
+    'title' => 'Bordro dosyası yanlış kişiye e-postayla gitti', 'kind' => 'misdelivery',
+    'detected_at' => $at($detected), 'started_at' => $at($detected + 3), 'ended_at' => $at($detected - 6),
+    'how_detected' => 'Alıcı aynı gün e-postayla haber verdi.',
+    'description' => "Muhasebe, Ekim bordro özetini bordro sağlayıcısı yerine adı benzeyen bir dış adrese gönderdi.\nAlıcı dosyayı açtığını ve sildiğini yazılı olarak bildirdi.",
+    'activities' => [$id($A['staff'])], 'categories' => [$cat['Kimlik'], $cat['Özlük'], $cat['Finans']], 'subjects' => [$grp['Çalışan']],
+    'people_count' => '38', 'record_count' => '38',
+    'consequences' => 'Çalışanların maaş bilgisinin üçüncü kişice öğrenilmesi; kimlik numarasıyla dolandırıcılık riski düşük.',
+    'measures_taken' => 'Alıcıdan silme beyanı alındı; e-posta sisteminde dış alıcı uyarısı açıldı.',
+    'handler_user_id' => (string) $editor,
+]);
+Breaches::notifyBoard(Breaches::get($b1), ['board_notified_at' => $at($detected - 40), 'board_ref' => 'VİB-2026-DEMO']);
+Breaches::notifySubjects(Breaches::get($b1), ['subjects_notified_at' => $at($detected - 46), 'subjects_method' => 'Her çalışana ayrı e-posta; İK toplantısında sözlü bilgi']);
+Breaches::note(Breaches::get($b1), 'Alıcının silme beyanı imzalı olarak alındı ve dosyaya eklendi.', $at($detected - 30));
+Breaches::close(Breaches::get($b1), ['root_cause' => 'Adres otomatik tamamlamayla seçildi; dış alıcıya gönderimde uyarı yoktu.',
+    'lessons' => 'Dış alıcıya giden eklerde onay penceresi açıldı; bordro dosyaları yalnızca sağlayıcının portalından paylaşılıyor.']);
+
+Breaches::create([
+    'title' => 'Saha ekibinin tableti kayboldu', 'kind' => 'lost', 'detected_at' => $at(20), 'started_at' => $at(26),
+    'how_detected' => 'Sürücü, teslimat sonrası tabletin araçta olmadığını bildirdi.',
+    'description' => "Teslimat imzası alınan tablet Kadıköy rotasında kayboldu. Cihazda teslimat uygulaması oturumu açıktı.\nCihazın şifreli olup olmadığı henüz doğrulanmadı.",
+    'activities' => [$id($A['orders'])], 'people_count' => null, 'consequences' => 'Alıcı adları, adresleri ve imzalarının üçüncü kişilerce görülmesi.',
+    'measures_taken' => 'Uygulama oturumu kapatıldı; uzaktan silme komutu gönderildi, onay bekleniyor.',
+    'handler_user_id' => (string) $editor,
+]);
+
+// ---------------------------------------------------------------- Çevrim içi başvuru
+Auth::actAs(null);
+Db::exec("REPLACE INTO settings (k, v) VALUES ('online_requests', '1')");
+settings_reset();
+Requests::createOnline(['applicant_name' => 'Selin Koç', 'applicant_id_no' => '10000000146', 'applicant_contact' => 'Bağdat Cad. No:100 Kadıköy/İstanbul',
+    'applicant_email' => 'selin.koc@example.test', 'rights' => ['learn', 'purpose'], 'confirm' => '1',
+    'description' => 'Müşterinizim. Hangi verilerimin hangi amaçla işlendiğini öğrenmek istiyorum.'], '192.0.2.10');
 
 Auth::actAs(null);
 echo "Demo verisi yüklendi: Örnek Lojistik A.Ş.\n";

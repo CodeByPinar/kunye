@@ -4,9 +4,9 @@
 
 **KVKK uyum aracı**
 
-İşleme envanteri · Aydınlatma ve açık rıza metinleri · İlgili kişi başvuruları · Saklama ve imha
+İşleme envanteri · Aydınlatma ve açık rıza metinleri · İlgili kişi başvuruları · Veri ihlalleri · Güvenlik tedbirleri · Saklama ve imha
 
-[![CI](https://github.com/CodeByPinar/kunye/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeByPinar/kunye/actions/workflows/ci.yml) ![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.1.0-0f766e) ![PHP](https://img.shields.io/badge/PHP-8.3-777bb4?logo=php&logoColor=white) ![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?logo=mariadb&logoColor=white) ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04_LTS-e95420?logo=ubuntu&logoColor=white) [![Lisans](https://img.shields.io/badge/lisans-MIT-0f766e)](LICENSE)
+[![CI](https://github.com/CodeByPinar/kunye/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeByPinar/kunye/actions/workflows/ci.yml) ![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.2.0-0f766e) ![PHP](https://img.shields.io/badge/PHP-8.3-777bb4?logo=php&logoColor=white) ![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?logo=mariadb&logoColor=white) ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04_LTS-e95420?logo=ubuntu&logoColor=white) [![Lisans](https://img.shields.io/badge/lisans-MIT-0f766e)](LICENSE)
 
 <br>
 
@@ -21,7 +21,7 @@
 
 <br>
 
-6698 sayılı Kişisel Verilerin Korunması Kanunu için uyum aracı. Kişisel veri işleme envanterini, aydınlatma ve açık rıza metinlerini, ilgili kişi başvurularını ve saklama-imha sürecini tek yerde tutar. Metinler envanterden üretilir; envanter değişince hangi metnin güncellenmesi gerektiği görünür.
+6698 sayılı Kişisel Verilerin Korunması Kanunu için uyum aracı. Kişisel veri işleme envanterini, aydınlatma ve açık rıza metinlerini, ilgili kişi başvurularını, veri ihlallerini, güvenlik tedbirlerini ve saklama-imha sürecini tek yerde tutar. Metinler envanterden üretilir; envanter değişince hangi metnin güncellenmesi gerektiği görünür.
 
 PHP 8.3 + MariaDB ile yazıldı. Framework, Composer bağımlılığı ve CDN yok. Ubuntu Server 24.04 üzerinde tek komutla kurulur.
 
@@ -44,7 +44,10 @@ PHP 8.3 + MariaDB ile yazıldı. Framework, Composer bağımlılığı ve CDN yo
 | **İşleme envanteri** | Faaliyet başına amaç, ilgili kişi grupları, veri kategorileri, hukuki sebep (m.5 / m.6), saklama süresi, kayıt ortamları, alıcılar, tedbirler. VERBİS düzeninde CSV ve yazdırılabilir envanter. |
 | **Alıcılar ve aktarım** | Yurt içi / yurt dışı alıcılar, veri işleme sözleşmeleri, m.9 dayanağı, standart sözleşmenin 5 iş günü içinde Kurul'a bildirimi. |
 | **Aydınlatma ve açık rıza** | Envanterden üretilen m.10 metinleri. Taslak → onaya sunma → onay akışı, SHA-256 ile mühürlenen sürümler, herkese açık yayın adresi. |
-| **Başvurular** | m.11 hakları, 30 günlük yanıt süresi, kimlik doğrulama, gerekçeli ret, değiştirilemez zaman çizelgesi, yanıt yazısı. |
+| **Başvurular** | m.11 hakları, 30 günlük yanıt süresi, kimlik doğrulama, gerekçeli ret, değiştirilemez zaman çizelgesi, yanıt yazısı. İsteğe bağlı çevrim içi başvuru formu: T.C. kimlik no denetimi, bağlantı başına sınır, başvuru kapanınca kimlik numarasının silinmesi. |
+| **Veri ihlalleri** | m.12/5: öğrenilme anından 72 saatlik geri sayım, Kurul'a bildirim için gereken bilgilerin formdaki sırayla çıktısı, geç bildirimde gerekçe zorunluluğu, ilgili kişilere bildirim, kök neden ve kapanış. Kayıtlar silinemez. |
+| **Güvenlik tedbirleri** | Kurul'un tedbir listesi (31 tedbir). Her tedbir için durum, kanıt, sorumlu ve tarih; değiştirilemez değerlendirme geçmişi. Faaliyetin dayandığı tedbir uygulanmıyorsa eksik olarak görünür. |
+| **E-posta** | İhlal kaydı açılınca ve 24 / 6 / 0 saat kala uyarı, yeni çevrim içi başvuru, başvurana alındı bilgisi, günlük hatırlatma özeti (başvuru, imha, gözden geçirme, tedbir süreleri). SMTP ya da kapalı. |
 | **Saklama ve imha** | Periyodik imha takvimi (en fazla 6 ay), başvuru üzerine imha, imha tutanağı, envanterden üretilen saklama ve imha politikası. |
 | **Yönetim** | Uyum skoru, roller, TOTP ile iki adımlı doğrulama, değiştirilemez denetim izi. |
 
@@ -290,7 +293,7 @@ sudo ./deploy/install.sh --domain kunye.kurum.local --admin-email ben@kurum.loca
 5. `kunye` kullanıcısıyla çalışan ayrı bir PHP-FPM havuzu kurar (`open_basedir` ile kendi dizinleriyle sınırlı).
 6. Nginx'te yalnızca `public/` klasörünü yayınlar; `index.php` dışındaki hiçbir `.php` dosyası çalışmaz. HTTP'yi HTTPS'e yönlendirir.
 7. `--domain` adına kendinden imzalı TLS sertifikası üretir (`/etc/ssl/kunye/`).
-8. Gece yedeği için `kunye-backup.timer` zamanlayıcısını açar.
+8. Gece yedeği için `kunye-backup.timer`, ihlal uyarıları ve hatırlatmalar için saatlik `kunye-notify.timer` zamanlayıcısını açar.
 9. UFW'de yalnızca SSH, HTTP ve HTTPS'e izin verir.
 10. İlk yöneticiyi açar ve geçici parolasını ekrana **bir kez** yazar.
 
@@ -347,6 +350,9 @@ Metni onaya sunan kişi onu onaylayamaz. Bu yüzden küçük bir ekipte bile en 
 | Periyodik imha aralığı (ay) | İmha takvimi. En fazla 6 |
 | Faaliyet gözden geçirme aralığı (ay) | Gözden geçirmesi geçen faaliyetler eksik olarak listelenir |
 | Başvuru uyarısı (gün) | Son güne bu kadar gün kala başvuru uyarı olarak görünür |
+| Tedbirlerin yeniden değerlendirme aralığı (ay) | Bu süreden eski değerlendirmeler "yeniden bakılmalı" olarak listelenir |
+| Hatırlatma günleri | Son tarihten kaç gün önce hatırlatma e-postası gideceği. Varsayılan `14,7,1` |
+| Çevrim içi başvuru | Açıksa `/basvuru` adresinde herkese açık başvuru formu yayınlanır |
 | İki adımlı doğrulama zorunlu | Açıksa 2FA'sı olmayan yönetici ve onaylayıcılar girişte kurulum sayfasına yönlendirilir |
 
 Birimler sihirbazda girilir; sonradan **Listeler → Birimler** sayfasından eklenir. Veri türleri, kişi grupları ve tedbirler hazır gelir; kuruma göre ekleyip kapatabilirsiniz.
@@ -360,6 +366,7 @@ Sunucu tarafındaki ayarlar `/etc/kunye/config.php` dosyasındadır. Genellikle 
 | `db`, `db_migrate` | Veritabanı hesapları. Betik üretti; **değiştirmeyin** |
 | `app_url` | Tam adres, ör. `https://kunye.kurum.local` |
 | `secure_cookies` | HTTPS'te `true`. `--no-tls` ile kurduysanız `false` |
+| `mail` | E-posta. `transport`: `smtp`, `log` (yalnızca sunucu günlüğüne yazar) ya da `off` (varsayılan). SMTP için `host`, `port`, `encryption` (`starttls`, `tls`, `none`), `username`, `password`, `from`. Ayarlar → E-posta sayfasından deneme e-postası gönderilir |
 | `debug` | Üretimde her zaman `false` |
 
 Düzenledikten sonra:
@@ -553,7 +560,8 @@ tests/       entegrasyon testleri
 
 - Hukuki görüş yerine geçmez. Üretilen metinler kurumun hukuk birimince gözden geçirilmelidir.
 - VERBİS'e doğrudan bağlanmaz; CSV dışa aktarım VERBİS'e elle giriş için düzenlenmiştir.
-- E-posta bildirimi yok.
+- Kurul'un veri ihlali bildirim formunu doldurmaz; bildirim Kurul'un sitesinden yapılır. Künye gereken bilgileri formdaki sırayla hazırlar.
+- Çevrim içi başvuruda kimlik doğrulanmaz; başvuru "kimlik doğrulanmadı" olarak düşer, doğrulama ekip tarafından yapılır.
 
 ## Lisans
 

@@ -184,6 +184,8 @@ function status_badge(string $kind, ?string $status): string
         'outcome'  => ['accepted' => 'ok', 'partial' => 'part', 'rejected' => 'crit'],
         'disposal' => ['planned' => 'part', 'completed' => 'ok', 'cancelled' => 'muted'],
         'sev'      => ['crit' => 'crit', 'high' => 'part', 'med' => 'low', 'low' => 'muted'],
+        'breach'   => ['open' => 'crit', 'closed' => 'muted'],
+        'measure'  => ['unknown' => 'muted', 'implemented' => 'ok', 'partial' => 'part', 'missing' => 'crit', 'na' => 'muted'],
     ];
     $labels = match ($kind) {
         'activity' => Kvkk::ACTIVITY_STATUSES,
@@ -192,6 +194,8 @@ function status_badge(string $kind, ?string $status): string
         'outcome'  => Kvkk::OUTCOMES,
         'disposal' => Kvkk::DISPOSAL_STATUSES,
         'sev'      => Kvkk::SEVERITIES,
+        'breach'   => Kvkk::BREACH_STATUSES,
+        'measure'  => Kvkk::MEASURE_STATES,
         default    => [],
     };
     if ($status === null || $status === '') {
