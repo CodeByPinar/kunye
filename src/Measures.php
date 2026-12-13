@@ -62,11 +62,8 @@ final class Measures
     /** Değerlendirmesi süresi geçmiş mi? */
     public static function stale(array $m): bool
     {
-        if ($m['checked_on'] === null) {
-            return false;
-        }
-        $months = max(1, (int) setting('measure_review_months', '12'));
-        return $m['checked_on'] < date('Y-m-d', strtotime("-$months months"));
+        $due = self::due($m);
+        return $due !== null && $due < date('Y-m-d');
     }
 
     public static function due(array $m): ?string
@@ -75,7 +72,7 @@ final class Measures
             return null;
         }
         $months = max(1, (int) setting('measure_review_months', '12'));
-        return date('Y-m-d', strtotime($m['checked_on'] . " +$months months"));
+        return add_months($m['checked_on'], $months);
     }
 
     /**

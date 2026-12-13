@@ -274,7 +274,7 @@ final class Activities
                 $out[] = ['high', 'Açık rızaya dayanıyor ama onaylı bir açık rıza metninde yer almıyor.'];
             }
             $months = (int) setting('review_months', '12');
-            if (!$a['reviewed_at'] || $a['reviewed_at'] < date('Y-m-d', strtotime("-$months months"))) {
+            if (!$a['reviewed_at'] || add_months($a['reviewed_at'], $months) < date('Y-m-d')) {
                 $out[] = ['low', "Son $months ayda gözden geçirilmemiş."];
             }
         }

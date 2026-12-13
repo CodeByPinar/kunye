@@ -334,6 +334,12 @@ test('kalemsiz imha tamamlanamaz (tetikleyici)', fn () => throws(fn () => Dispos
 Disposal::addItem(Disposal::get($d1), ['method' => 'delete', 'technique' => 'Kalıcı silme', 'description' => 'Aday başvuruları', 'record_count' => '12']);
 test('imha zamanı gelecekte olamaz (tetikleyici)', fn () => throws(fn () => Disposal::complete(Disposal::get($d1),
     ['performed_at' => date('Y-m-d', strtotime('+3 days')) . 'T10:00']), 'gelecekte'));
+test('ayın son günündeki imhanın sonraki son günü 6 ayı aşmaz', function () {
+    $d = Disposal::create(['kind' => 'periodic', 'planned_date' => '2024-08-31', 'period_start' => '2024-03-01', 'period_end' => '2024-08-31']);
+    Disposal::addItem(Disposal::get($d), ['method' => 'delete', 'technique' => 'Kalıcı silme', 'description' => 'Eski kayıtlar']);
+    Disposal::complete(Disposal::get($d), ['performed_at' => '2024-08-31T10:00']);
+    ok(Disposal::schedule()['due'] === '2025-02-28');
+});
 Disposal::complete(Disposal::get($d1), ['performed_at' => date('Y-m-d', strtotime('-1 day')) . 'T10:00', 'witness' => 'Tanık']);
 test('tamamlanan imha değiştirilemez', fn () => throws(fn () => Db::exec("UPDATE disposal_runs SET witness = 'x' WHERE code = ?", [$d1]), 'değiştirilemez'));
 test('tamamlanan imhaya kalem eklenemez', fn () => throws(fn () => Disposal::addItem(Disposal::get($d1),
@@ -341,7 +347,7 @@ test('tamamlanan imhaya kalem eklenemez', fn () => throws(fn () => Disposal::add
 test('imha kaydı silinemez (3 yıl)', fn () => throws(fn () => Db::exec('DELETE FROM disposal_runs WHERE code = ?', [$d1]), 'üç yıl'));
 test('periyodik takvim: son imhadan 6 ay sonra', function () {
     $s = Disposal::schedule();
-    ok($s['due'] === date('Y-m-d', strtotime(date('Y-m-d', strtotime('-1 day')) . ' +6 months')) && !$s['overdue']);
+    ok($s['due'] === add_months(date('Y-m-d', strtotime('-1 day')), 6) && !$s['overdue']);
 });
 test('imha aralığı ayarı 6 ayı aşamaz', function () {
     Db::exec("REPLACE INTO settings (k, v) VALUES ('disposal_interval_months', '12')");
@@ -536,6 +542,8 @@ test('TOTP doğrulaması ve aynı kodun tekrar kullanılamaması', function () {
     ok($now !== null && Totp::verify($s, Totp::code($s, $step + 20)) === null);
     ok(Totp::verify($s, Totp::code($s, $step), $now) === null, 'aynı kod ikinci kez kabul edildi');
 });
+test('ay eklerken ayın sonu taşmaz', fn () => ok(add_months('2026-08-31 10:00:00', 6) === '2027-02-28'
+    && add_months('2027-08-31', 6) === '2028-02-29' && add_months('2026-10-31', 6) === '2027-04-30' && add_months('2026-01-15', 12) === '2027-01-15'));
 test('iş günü hesabı hafta sonunu atlar', fn () => ok(Kvkk::addBusinessDays('2024-03-08', 1) === '2024-03-11'));
 
 echo "\nSayfalar (duman testi)\n";
