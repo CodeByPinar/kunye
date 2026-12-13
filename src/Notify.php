@@ -10,7 +10,7 @@ namespace Kunye;
  * yöneticilere ve düzenleyicilere; başvuru sahibine alındı bilgisi.
  *
  * Saatlik iş (bin/notify.php): Kurul'a bildirilmemiş ihlallerde 72 saatin
- * dolmasına 24 ve 6 saat kala ve süre geçince uyarı (her eşik bir kez).
+ * dolmasına 24 ve 6 saat kala ve süre geçince uyarı (her eşik bir kez; gönderilemezse yeniden).
  *
  * Günlük özet: her kullanıcıya günde en çok bir e-posta. Bir kayıt özete son
  * tarihine "reminder_days" ayarındaki gün sayısı kaldığında (ör. 14, 7, 1) ve
@@ -66,9 +66,6 @@ final class Notify
                 continue;
             }
             $ref = "{$b['code']}:$hit";
-            if (Db::value("SELECT 1 FROM mail_log WHERE kind = 'breach_due' AND ref = ? LIMIT 1", [$ref])) {
-                continue;
-            }
             $deadline = fmt_date(Breaches::deadline($b), true);
             $subject = $hit === 0
                 ? "Künye: {$b['code']} 72 saat içinde Kurul'a bildirilmedi"
@@ -79,6 +76,10 @@ final class Notify
                     : "Kurul'a bildirim için son an: $deadline. Bildirim yapıldıysa Künye'de kaydedin.\n")
                 . "\n" . self::url('/breaches/' . $b['code']) . "\n";
             foreach (self::recipients(self::team(), $b['handler_user_id']) as $u) {
+                // Gönderimi başarısız olan ('failed') uyarı sonraki saatlik çalışmada yeniden denenir.
+                if (Db::value("SELECT 1 FROM mail_log WHERE kind = 'breach_due' AND ref = ? AND user_id = ? AND status <> 'failed' LIMIT 1", [$ref, $u['id']])) {
+                    continue;
+                }
                 if (self::send('breach_due', $u, $subject, $body, $ref) === 'sent') {
                     $n++;
                 }
@@ -210,7 +211,7 @@ final class Notify
         $out = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
         foreach (self::digestLines($today) as $uid => $lines) {
             $u = Db::one('SELECT id, name, email FROM users WHERE id = ? AND is_active = 1', [$uid]);
-            if ($u === null || Db::value("SELECT 1 FROM mail_log WHERE kind = 'digest' AND user_id = ? AND sent_on = CURDATE()", [$uid])) {
+            if ($u === null || Db::value("SELECT 1 FROM mail_log WHERE kind = 'digest' AND user_id = ? AND sent_on = CURDATE() AND status <> 'failed'", [$uid])) {
                 continue;
             }
             $lines = array_values(array_unique($lines));
