@@ -131,7 +131,7 @@ final class Disposal
         $interval = max(1, min(6, (int) setting('disposal_interval_months', '6')));
         $last = Db::one("SELECT code, performed_at FROM disposal_runs WHERE kind = 'periodic' AND status = 'completed' ORDER BY performed_at DESC LIMIT 1");
         $next = Db::one("SELECT code, planned_date FROM disposal_runs WHERE kind = 'periodic' AND status = 'planned' ORDER BY planned_date LIMIT 1");
-        $due = $last ? date('Y-m-d', strtotime(substr($last['performed_at'], 0, 10) . " +$interval months")) : null;
+        $due = $last ? add_months($last['performed_at'], $interval) : null;
         return [
             'interval' => $interval,
             'last'     => $last,

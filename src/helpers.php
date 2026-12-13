@@ -342,6 +342,14 @@ function set_list(?string $v): array
     return $v === null || $v === '' ? [] : explode(',', $v);
 }
 
+/** Tarihe ay ekler; o ayda aynı gün yoksa ayın son günü: 31 Ağustos + 6 ay → 28 Şubat. */
+function add_months(string $date, int $months): string
+{
+    $d = new DateTimeImmutable(substr($date, 0, 10));
+    $m = $d->modify("first day of +$months months");
+    return $m->format('Y-m-') . sprintf('%02d', min((int) $d->format('j'), (int) $m->format('t')));
+}
+
 /** Bugünden bir tarihe kalan gün (geçmişse negatif). */
 function days_until(?string $date): ?int
 {

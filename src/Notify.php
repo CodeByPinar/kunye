@@ -168,7 +168,7 @@ final class Notify
         // Faaliyetlerin gözden geçirilmesi: sahibine.
         $months = max(1, (int) setting('review_months', '12'));
         foreach (Db::all("SELECT code, name, owner_user_id, reviewed_at FROM activities WHERE status = 'active' AND owner_user_id IS NOT NULL AND reviewed_at IS NOT NULL") as $a) {
-            $due = date('Y-m-d', strtotime($a['reviewed_at'] . " +$months months"));
+            $due = add_months($a['reviewed_at'], $months);
             if (self::due($due, $today)) {
                 $add((int) $a['owner_user_id'], "Faaliyeti gözden geçirin: {$a['code']} {$a['name']} (" . fmt_date($due) . ', ' . $left($due) . ")\n  " . self::url('/activities/' . $a['code']));
             }
