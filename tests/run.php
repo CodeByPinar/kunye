@@ -419,13 +419,15 @@ test('süre uyarısı her eşik için bir kez gider (24 → 6 → 0)', function 
 });
 test('gönderilemeyen süre uyarısı yalnızca o kişiye yeniden denenir', function () use ($fresh) {
     $at = time() + 80 * 3600;
-    $n = static fn (): int => (int) Db::value("SELECT COUNT(*) FROM mail_log WHERE kind = 'breach_due' AND ref = ?", ["$fresh:0"]);
-    $before = $n();
-    Db::exec("UPDATE mail_log SET status = 'failed' WHERE kind = 'breach_due' AND ref = ? AND user_id = ?", ["$fresh:0", Notify::team()[0]['id']]);
+    $uid = (int) Notify::team()[0]['id'];
+    $n = static fn (): array => array_column(Db::all("SELECT user_id, COUNT(*) AS n FROM mail_log WHERE kind = 'breach_due' AND ref = ? GROUP BY user_id", ["$fresh:0"]), 'n', 'user_id');
+    $want = $n();
+    $want[$uid]++;
+    Db::exec("UPDATE mail_log SET status = 'failed' WHERE kind = 'breach_due' AND ref = ? AND user_id = ?", ["$fresh:0", $uid]);
     Notify::breachAlerts($at);
-    ok($n() === $before + 1, 'yeniden denenmedi');
+    ok(count($want) > 1 && $n() == $want, 'yeniden denenmedi ya da başkasına gitti');
     Notify::breachAlerts($at);
-    ok($n() === $before + 1, 'ulaşan uyarı yinelendi');
+    ok($n() == $want, 'ulaşan uyarı yinelendi');
 });
 test('ihlal sayaçları', fn () => ok(Breaches::stats()['pending_n'] === 1 && Breaches::stats()['open_n'] === 1));
 
@@ -511,8 +513,10 @@ test('özet kişi başına günde bir kez', function () {
     ok($first['skipped'] >= 1 && array_sum($second) === 0);
 });
 test('gönderilemeyen özet aynı gün yeniden denenir', function () {
-    Db::exec("UPDATE mail_log SET status = 'failed' WHERE kind = 'digest' AND user_id = ?", [Notify::team()[0]['id']]);
-    ok(array_sum(Notify::reminders()) === 1 && array_sum(Notify::reminders()) === 0);
+    $uid = (int) Notify::team()[0]['id'];
+    Db::exec("UPDATE mail_log SET status = 'failed' WHERE kind = 'digest' AND user_id = ?", [$uid]);
+    ok(array_sum(Notify::reminders()) === 1 && (int) Db::value("SELECT user_id FROM mail_log WHERE kind = 'digest' ORDER BY id DESC LIMIT 1") === $uid);
+    ok(array_sum(Notify::reminders()) === 0);
 });
 
 echo "\nUyum skoru\n";

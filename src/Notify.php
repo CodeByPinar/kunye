@@ -76,7 +76,7 @@ final class Notify
                     : "Kurul'a bildirim için son an: $deadline. Bildirim yapıldıysa Künye'de kaydedin.\n")
                 . "\n" . self::url('/breaches/' . $b['code']) . "\n";
             foreach (self::recipients(self::team(), $b['handler_user_id']) as $u) {
-                // Gönderilemeyen uyarı sonraki saatlik çalışmada yeniden denenir.
+                // Gönderimi başarısız olan ('failed') uyarı sonraki saatlik çalışmada yeniden denenir.
                 if (Db::value("SELECT 1 FROM mail_log WHERE kind = 'breach_due' AND ref = ? AND user_id = ? AND status <> 'failed' LIMIT 1", [$ref, $u['id']])) {
                     continue;
                 }
